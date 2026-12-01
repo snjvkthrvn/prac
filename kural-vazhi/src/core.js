@@ -31,7 +31,8 @@ const ICON={
  redo:svg('<path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/>'),
  target:svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>'),
  jump:svg('<path d="M12 20V6M6 11l6-6 6 6M5 21h14"/>'),
- pen:svg('<path d="M4 20l4.5-1L19 8.5 15.5 5 5 15.5zM13.5 7l3.5 3.5"/>')
+ pen:svg('<path d="M4 20l4.5-1L19 8.5 15.5 5 5 15.5zM13.5 7l3.5 3.5"/>'),
+ search:svg('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20.5 20.5"/>')
 };
 const SPK=ICON.spk,CHECK=ICON.check;
 
@@ -40,13 +41,15 @@ const SPK=ICON.spk,CHECK=ICON.check;
 // words: spaced review per word {id:{s,d,t}}       miss: mistakes per exercise key {key:{n,t}}
 // xp:    {YYYY-MM-DD:{deviceId:xp}} (per device so two devices add up instead of overwriting)
 // ach:   achievements {id:{t}}
+// kr:    the whole Kural {n:{s,b,d,t}}: s 1 read, 2 learned; b review strength, d next review
 const LS='kural-vazhi:v1';
-let state={v:2,done:{},words:{},miss:{},xp:{},ach:{}};
+const emptyState=()=>({v:2,done:{},words:{},miss:{},xp:{},ach:{},kr:{}});
+let state=emptyState();
 let prefs={tr:'spoken',split:false,goal:20,sfx:true,auto:true,spk:true};
 function migrate(s){
   if(!s||typeof s!=='object')return null;
-  if(s.v===2)return{v:2,done:s.done||{},words:s.words||{},miss:s.miss||{},xp:s.xp||{},ach:s.ach||{}};
-  const o={v:2,done:{},words:{},miss:{},xp:{},ach:{}};
+  if(s.v===2)return{v:2,done:s.done||{},words:s.words||{},miss:s.miss||{},xp:s.xp||{},ach:s.ach||{},kr:s.kr||{}};
+  const o=emptyState();
   for(const k in (s.done||{})){const d=s.done[k];if(d&&/^\d+$/.test(k))o.done['k'+k]={on:!!d.on,t:d.t||0}}
   for(const k in (s.basics||{})){const d=s.basics[k];if(d)o.done[k]=d}
   for(const k in (s.cards||{})){const c=s.cards[k];if(c)o.words[k]={s:c.b||0,d:c.d||0,t:c.t||0}}
@@ -104,7 +107,14 @@ const ACH=[
  {id:'streak30',ta:'ஒரு மாதம்',en:'Month streak',d:'Practise thirty days in a row.',test:()=>streak()>=30},
  {id:'xp500',ta:'ஐந்நூறு',en:'500 XP',d:'Earn 500 XP.',test:()=>totalXP()>=500},
  {id:'xp2000',ta:'இரண்டாயிரம்',en:'2,000 XP',d:'Earn 2,000 XP.',test:()=>totalXP()>=2000},
- {id:'course',ta:'குறள் வழி',en:'The whole path',d:'Finish every node on the path.',test:()=>courseDone()}
+ {id:'course',ta:'குறள் வழி',en:'The whole path',d:'Finish every node on the path.',test:()=>courseDone()},
+ {id:'krch',ta:'முதல் அதிகாரம்',en:'First chapter',d:'Read all ten kurals of a chapter.',test:()=>chaptersRead()>=1},
+ {id:'kr100',ta:'நூறு குறள்',en:'A hundred kurals',d:'Read 100 kurals.',test:()=>kuralsRead()>=100},
+ {id:'krlearn25',ta:'மனப்பாடம்',en:'Learned by heart',d:'Learn 25 kurals in chapter practice.',test:()=>kuralsHeart()>=25},
+ {id:'krpal0',ta:'அறத்துப்பால்',en:'Book of Virtue',d:'Read all 380 kurals on virtue.',test:()=>palRead(0)>=380},
+ {id:'krpal1',ta:'பொருட்பால்',en:'Book of Wealth',d:'Read all 700 kurals on wealth.',test:()=>palRead(1)>=700},
+ {id:'krpal2',ta:'காமத்துப்பால்',en:'Book of Love',d:'Read all 250 kurals on love.',test:()=>palRead(2)>=250},
+ {id:'krall',ta:'முப்பால்',en:'The whole Kural',d:'Read all 1,330 kurals.',test:()=>kuralsRead()>=K_N}
 ];
 function checkAch(ctx){
   const got=[];
@@ -116,11 +126,11 @@ function checkAch(ctx){
 /* ───────────── runtime capabilities (optional) ───────────── */
 const use=n=>(window.claude&&typeof window.claude.use==='function')?window.claude.use(n).catch(()=>null):Promise.resolve(null);
 let remote=null,rTimer=null,rBusy=false,rAgain=false;
-const SYNC_F=['done','words','miss','xp','ach'];
+const SYNC_F=['done','words','miss','xp','ach','kr'];
 function setSaveNote(where){const el=$('#saveNote');if(el)el.textContent=where==='account'?'Your progress syncs to your Claude account, so it follows you across devices.':'Your progress is saved in this browser.'}
 function mergeRemote(r){
   r=migrate(r);if(!r)return false;let ch=false;
-  for(const f of ['done','words','miss','ach']){const src=r[f]||{};for(const k in src){const a=state[f][k],b=src[k];if(b&&(!a||(b.t||0)>(a.t||0))){state[f][k]=b;ch=true}}}
+  for(const f of ['done','words','miss','ach','kr']){const src=r[f]||{};for(const k in src){const a=state[f][k],b=src[k];if(b&&(!a||(b.t||0)>(a.t||0))){state[f][k]=b;ch=true}}}
   for(const d in (r.xp||{})){const src=r.xp[d]||{},dst=state.xp[d]||(state.xp[d]={});for(const k in src)if(typeof src[k]==='number'&&(dst[k]||0)<src[k]){dst[k]=src[k];ch=true}}
   return ch;
 }
@@ -145,7 +155,7 @@ async function flushRemote(){
   if(!remote)return;
   if(rBusy){rAgain=true;return}
   rBusy=true;
-  try{await remote.set({v:2,done:state.done,words:state.words,miss:state.miss,xp:state.xp,ach:state.ach})}
+  try{await remote.set({v:2,done:state.done,words:state.words,miss:state.miss,xp:state.xp,ach:state.ach,kr:state.kr})}
   catch(e){if(e&&(e.code==='invalid_argument'||e.code==='revoked'||e.code==='not_granted')){remote=null;setSaveNote('local')}}
   rBusy=false;
   if(rAgain){rAgain=false;flushRemote()}

@@ -158,7 +158,7 @@ async function ask(q){
   const ctl=new AbortController();askCtl=ctl;
   out.hidden=false;out.innerHTML=`<p class="muted">Thinking about “${esc(q)}”…</p>`;stop.hidden=false;
   try{
-    const r=await sample(askPrompt(L,q),{signal:ctl.signal,onText:({text})=>renderAnswer(out,text)});
+    const r=await sample(view==='kread'&&curK?kAskPrompt(curK,q):askPrompt(L,q),{signal:ctl.signal,onText:({text})=>renderAnswer(out,text)});
     renderAnswer(out,r.text);
     if(r.truncated)out.insertAdjacentHTML('beforeend','<p class="muted small">The answer was cut short. Ask a narrower question for the rest.</p>');
   }catch(e){

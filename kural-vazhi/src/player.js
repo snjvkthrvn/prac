@@ -203,6 +203,7 @@ function showEx(){
   else if(e.t==='typeta'&&e.tiles&&prefs.taInput==='tiles')e.t='build';
   renderPlayer();
   if(e.t==='intro'){if(prefs.auto)say(e.w.ta)}
+  else if(e.t==='kintro'){if(prefs.auto)say(kText(e.K))}
   else if(e.audio&&(e.audioOnly||prefs.auto))say(e.audio);
   const f=$('#player .pl-body');if(f)f.scrollTop=0;
 }
@@ -242,6 +243,7 @@ function check(){
 function record(e,ok){
   const first=!e.retry;
   if(first){if(ok){SES.ok++;SES.combo=(SES.combo||0)+1}else{SES.bad++;SES.combo=0;SES.missed.push(e)}if(e.key)noteMiss(e.key,ok);if(e.sid)SES.seen[e.sid]=(SES.seen[e.sid]!==false)&&ok;
+    if(e.kn){SES.kseen=SES.kseen||{};SES.kseen[e.kn]=(SES.kseen[e.kn]!==false)&&ok}
     if(SES.placement&&e.stage!=null){const g=SES.stages[e.stage]||(SES.stages[e.stage]={seen:0,bad:0});g.seen++;if(!ok)g.bad++}}
   if(ok){SES.doneN++;return}
   if(SES.hearts!=null){SES.hearts--;SES.doneN++;return}
@@ -250,7 +252,7 @@ function record(e,ok){
 function advance(){
   const e=SES.queue[SES.i];
   if(explCtl){explCtl.abort();explCtl=null}SES.expl=null;
-  if(e&&(e.t==='intro'||e.t==='tip'||e.t==='match'))SES.doneN++;
+  if(e&&(e.t==='intro'||e.t==='kintro'||e.t==='tip'||e.t==='match'))SES.doneN++;
   if(e&&e.t==='match'){if(e.sids)e.sids.forEach(id=>{if(SES.seen[id]===undefined)SES.seen[id]=!SES.m.missed});SES.m.missed?SES.bad++:SES.ok++}
   if(SES.hearts!=null&&SES.hearts<=0){if(SES.placement)return finish();SES.phase='fail';renderPlayer();return}
   SES.i++;
@@ -268,6 +270,7 @@ function finish(){
   const R=SES,secs=Math.round((Date.now()-R.start)/1000),graded=R.ok+R.bad,acc=graded?Math.round(100*R.ok/graded):100;
   const perfect=R.bad===0&&graded>0,passed=R.placement||R.hearts==null||R.hearts>0;
   for(const id in R.seen)seeWord(id,R.seen[id]);
+  if(R.kseen&&R.kind!=='chapter')for(const n in R.kseen)if(krHeart(+n))krSee(+n,R.kseen[n]);
   let xp=passed?(R.xp||10)+(perfect&&R.kind!=='practice'?5:0):0;
   if(passed&&R.onDone)R.onDone(R,{acc,perfect});
   const before=xpToday();
@@ -340,6 +343,7 @@ function tipHTML(e){
 }
 function bodyHTML(e){
   if(e.t==='intro')return introHTML(e);
+  if(e.t==='kintro')return kintroHTML(e);
   if(e.t==='tip')return tipHTML(e);
   let h=`<h2 class="ex-h">${e.t==='match'?'Match the pairs':e.prompt}</h2>`;
   if(e.t==='match')return h+matchHTML(e);
@@ -357,7 +361,7 @@ function answerHTML(e){
 }
 function footHTML(e){
   const wrap=(cls,msg,btns)=>`<div class="pl-foot ${cls}"><div class="pl-foot-in"><div class="pl-fb" aria-live="polite">${msg}</div><div class="pl-acts">${btns}</div></div></div>`;
-  if(e.t==='intro'||e.t==='tip')return wrap('','',`<button type="button" class="btn primary big" data-pl="continue">Continue</button>`);
+  if(e.t==='intro'||e.t==='kintro'||e.t==='tip')return wrap('','',`<button type="button" class="btn primary big" data-pl="continue">Continue</button>`);
   if(e.t==='match'){const all=SES.m.done.size===e.pairs.length;return wrap(all?'is-ok':'',all?`<div class="fb-h">${PRAISE[0][0]} <span>All matched</span></div>`:'',`<button type="button" class="btn big ${all?'ok':'primary'}" data-pl="continue"${all?'':' disabled'}>Continue</button>`)}
   if(SES.phase==='fb'){
     const r=SES.result;
@@ -480,7 +484,7 @@ document.addEventListener('keydown',ev=>{
   if(ev.key==='Enter'&&!ev.shiftKey){
     if(SES.phase==='end'||SES.phase==='fail'){ev.preventDefault();return closePlayer()}
     ev.preventDefault();
-    if(SES.phase==='fb'||e.t==='intro'||e.t==='tip'||(e.t==='match'&&SES.m.done.size===e.pairs.length))return advance();
+    if(SES.phase==='fb'||e.t==='intro'||e.t==='kintro'||e.t==='tip'||(e.t==='match'&&SES.m.done.size===e.pairs.length))return advance();
     return check();
   }
   if(inText||SES.phase!=='ask'||!e)return;

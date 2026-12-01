@@ -135,6 +135,7 @@ function exFromKey(k){
   if(pre==='uw'){const w=WBY[rest];return w?wordEx(w):null}
   if(pre==='us'){const s=SBY[rest];return s?sentEx(s,true):null}
   if(pre==='kw')return exForWordId(rest);
+  if(pre==='kq')return exFromKq(p[1],+p[2]);
   try{return exScript(k)}catch(e){return null}
 }
 function kuralQuizEx(){
@@ -148,7 +149,7 @@ function kuralQuizEx(){
 }
 const PRACTICE={
   mixed:{icon:'redo',title:'Practise everything',d:'Your mistakes, words that are due, and sentences from the units you have started.',count:()=>missKeys().length+dueWordIds().length,
-    build:()=>{const us=learnedUnits(),ex=[...missKeys().slice(0,4).map(exFromKey),...shuffle(dueWordIds()).slice(0,4).map(exForWordId),...shuffle(SENTS.filter(s=>us.some(u=>u.id===s.unit))).slice(0,4).map(s=>sentEx(s,true))];return shuffle(ex.filter(Boolean))}},
+    build:()=>{const us=learnedUnits(),ex=[...missKeys().slice(0,4).map(exFromKey),...shuffle(dueWordIds()).slice(0,4).map(exForWordId),...shuffle(SENTS.filter(s=>us.some(u=>u.id===s.unit))).slice(0,4).map(s=>sentEx(s,true)),...shuffle(krDue()).slice(0,2).map(n=>exKComplete(kuralAt(n)))];return shuffle(ex.filter(Boolean))}},
   mistakes:{icon:'target',title:'Mistakes',d:'Questions you got wrong recently. Each comes back until you get it right.',count:()=>missKeys().length,build:()=>missKeys().slice(0,12).map(exFromKey).filter(Boolean)},
   words:{icon:'cards',title:'Words',d:'Spaced review of the words you have learned, strongest last.',count:()=>dueWordIds().length,
     build:()=>{let ids=dueWordIds();if(ids.length<6)ids=ids.concat(Object.keys(state.words).filter(i=>!ids.includes(i)).sort((a,b)=>state.words[a].s-state.words[b].s));return shuffle(ids.slice(0,12)).map(exForWordId).filter(Boolean)}},
@@ -159,13 +160,14 @@ const PRACTICE={
     build:()=>{const us=learnedUnits().length?learnedUnits():UNITS.slice(0,2);const ss=shuffle(SENTS.filter(s=>us.some(u=>u.id===s.unit))).slice(0,6),ws=shuffle(WORDS.filter(w=>us.some(u=>u.id===w.unit))).slice(0,4);return shuffle([...ss.map(s=>exBuildTa(s,true)),...ws.map(exListenWord)])}},
   script:{icon:'book',title:'Reading the script',d:'Vowels, consonants, vowel signs and whole words.',count:()=>null,build:()=>shuffle(BASICS.slice(0,4).flatMap(B=>B.items())).slice(0,12).map(exScript)},
   grammar:{icon:'star',title:'Grammar drill',d:'Verbs, case endings and joining rules from the grammar guides.',count:()=>null,build:()=>shuffle(BASICS.slice(4).flatMap(B=>B.items())).slice(0,10).map(exScript)},
-  kural:{icon:'leaf',title:'Kural quiz',d:'Words, missing feet and meanings from the kurals you have learned.',count:()=>null,build:kuralQuizEx}
+  recall:{icon:'leaf',title:'Kural review',d:'Kurals you have learned in the Kural tab come back on a spaced schedule: fill the missing foot, then put each one back together.',count:()=>krDue().length,build:()=>krReviewEx()},
+  kural:{icon:'star',title:'Kural word quiz',d:'Words, missing feet and meanings from the twenty kurals with full lessons.',count:()=>null,build:kuralQuizEx}
 };
 function startPractice(k){
   const P=PRACTICE[k];if(!P)return;
   if(k==='listen'&&!canListen())return;
   const ex=P.build();
-  if(!ex.length){toast('Nothing to practise here yet. Finish a lesson first.');return}
+  if(!ex.length){toast(k==='recall'?'Learn a kural first: practise any chapter in the Kural tab.':'Nothing to practise here yet. Finish a lesson first.');return}
   startSession({kind:'practice',ex,xp:k==='mixed'?10:8,endTitle:'Practice complete!',endTa:'பயிற்சி முடிந்தது'});
 }
 
@@ -227,7 +229,7 @@ function unitHTML(u,cur){
 function renderLearn(){
   const cur=currentNode();
   let h=todayCard(cur);
-  h+=kuralOfDay();
+  h+=kotdHTML()+kuralStrip();
   if(lessonsDone()<3)h+=`<p class="place-note muted small">Already know some Tamil? <button type="button" class="linkbtn" data-act="place">Find your level</button> and skip ahead.</p>`;
   SECTIONS.forEach((S_,si)=>{
     const tot=S_.units.reduce((a,u)=>a+u.nodes.length,0),dn=S_.units.reduce((a,u)=>a+u.nodes.filter(n=>nodeDone(n.id)).length,0);
@@ -236,13 +238,6 @@ function renderLearn(){
       ${S_.units.map(u=>unitHTML(u,cur)).join('')}</section>`;
   });
   app.innerHTML=h;
-}
-// one kural a day, the same all day, cycling through the twenty in the course
-function kuralOfDay(){
-  const d=new Date(),n=Math.floor(new Date(d.getFullYear(),d.getMonth(),d.getDate())/DAY),L=LESSONS[((n%LESSONS.length)+LESSONS.length)%LESSONS.length];
-  return `<section class="kotd" aria-label="Kural of the day"><div class="kotd-h"><p class="eyebrow">${ta('இன்றைய குறள்')} · Kural of the day</p><span class="kotd-n" lang="ta">${taNum(L.n)}</span></div>
-    <p class="kotd-k" lang="ta">${L.lines.map(l=>esc(clean(l.join(' ')))).join('<br>')}</p>${prefs.tr==='off'?'':`<p class="tr small">${esc(tr(L.lines.map(l=>l.join(' ')).join(' / ')))}</p>`}
-    <p class="kotd-en">${esc(L.en)}</p><div class="actions"><a class="btn small" href="#k${L.n}">${isDone(L.n)?'Read it again':'Learn this kural'}</a><button type="button" class="btn small ghost spk" data-say="${esc(L.cirs.join(' '))}">${ICON.spk} Listen</button></div></section>`;
 }
 function scrollToCurrent(){
   const el=$('.pnode.cur');if(!el||el===$('.pnode'))return;
@@ -369,7 +364,7 @@ function fcGrade(ok){
 function renderWords(){
   const groups=UNITS.map(u=>({u,ws:unitWords(u).filter(w=>w.sid===w.id&&state.words[w.id])})).filter(g=>g.ws.length);
   const kws=CARD_WORDS.filter(c=>state.words[c.id]),now=Date.now();
-  const row=(id,t,en,extra)=>{const s=state.words[id];return `<div class="wl" data-q="${esc((t+' '+en+' '+spokenWord(t)).toLowerCase())}"><div class="wl-main"><span class="wl-ta" lang="ta">${esc(t)}</span>${trSpan(t)}</div><div class="wl-en">${esc(en)}${extra||''}</div><span class="meter" role="img" aria-label="Strength ${s.s} of 6">${[1,2,3,4,5,6].map(i=>`<i${i<=s.s?' class="on"':''}></i>`).join('')}</span>${s.d<=now?'<span class="due">Due</span>':'<span></span>'}${spkBtn(t)}</div>`};
+  const row=(id,t,en,extra)=>{const s=state.words[id];return `<div class="wl" data-q="${esc((t+' '+en+' '+spokenWord(t)).toLowerCase())}"><div class="wl-main"><span class="wl-ta" lang="ta">${esc(t)}</span>${trSpan(t)}</div><div class="wl-en">${esc(en)}${extra||''}</div><span class="smeter" role="img" aria-label="Strength ${s.s} of 6">${[1,2,3,4,5,6].map(i=>`<i${i<=s.s?' class="on"':''}></i>`).join('')}</span>${s.d<=now?'<span class="due">Due</span>':'<span></span>'}${spkBtn(t)}</div>`};
   app.innerHTML=`<nav class="crumbs"><a href="#practice">← Practice</a><span class="muted tnum">${wordsLearned()} words</span></nav>
   <header class="l-head"><p class="eyebrow">${ta('சொற்கள்')} · Words</p><h1>Words you've learned</h1><p class="lede">Each bar fills as you get a word right over several days. Words marked Due are ready for review.</p>
     <div class="ask-row" style="max-width:420px"><label class="sr" for="wordsQ">Search your words</label><input id="wordsQ" type="search" placeholder="Search in Tamil or English" autocomplete="off"></div></header>
@@ -394,7 +389,7 @@ function renderStories(){
 
 /* ───────────── profile ───────────── */
 function achBadge(a,earned){
-  const ic=/^streak/.test(a.id)?ICON.flame:/^kural/.test(a.id)?ICON.leaf:/^words/.test(a.id)?ICON.book:/^stor/.test(a.id)?ICON.chat:/^xp/.test(a.id)?ICON.bolt:a.id==='perfect'?ICON.target:a.id==='script'?'<span class="b-letter" lang="ta">அ</span>':a.id==='first'?ICON.star:ICON.trophy;
+  const ic=a.id==='krall'?ICON.trophy:/^kr/.test(a.id)?ICON.book:/^streak/.test(a.id)?ICON.flame:/^kural/.test(a.id)?ICON.leaf:/^words/.test(a.id)?ICON.book:/^stor/.test(a.id)?ICON.chat:/^xp/.test(a.id)?ICON.bolt:a.id==='perfect'?ICON.target:a.id==='script'?'<span class="b-letter" lang="ta">அ</span>':a.id==='first'?ICON.star:ICON.trophy;
   return `<span class="ach-b${earned?' on':''}" aria-hidden="true">${ic}</span>`;
 }
 function weekChart(){
@@ -424,7 +419,7 @@ function renderProfile(){
     <div class="stat"><span class="num tnum">${totalXP()}</span><span class="lab">total XP</span></div>
     <div class="stat"><span class="num tnum">${wordsLearned()}</span><span class="lab">words learned</span></div>
     <div class="stat"><span class="num tnum">${lessonsDone()}</span><span class="lab">lessons done</span></div>
-    <div class="stat"><span class="num tnum">${kuralsDone()}<small>/${LESSONS.length}</small></span><span class="lab">kurals learned</span></div>
+    <div class="stat"><span class="num tnum">${kuralsRead()}<small>/1330</small></span><span class="lab">kurals read</span></div>
   </div>
   <section class="sec"><p class="eyebrow">This week</p><h2>Daily XP</h2>${weekChart()}</section>
   <section class="sec"><p class="eyebrow">Streak</p><h2>Last five weeks</h2>${streakCal()}</section>
@@ -443,11 +438,12 @@ function renderProfile(){
 }
 
 /* ───────────── router ───────────── */
-let view='learn',cur=null,curB=null,curU=null;
-const VIEWS=['learn','practice','stories','letters','profile','cards','words'];
-const TAB_OF={lesson:'learn',basic:'learn',guide:'learn',cards:'practice',words:'practice'};
+let view='learn',cur=null,curB=null,curU=null,curCh=1,curK=null,scrollId=null;
+const VIEWS=['learn','kural','practice','stories','letters','profile','cards','words'];
+const TAB_OF={lesson:'learn',basic:'learn',guide:'learn',cards:'practice',words:'practice',chapter:'kural',kread:'kural'};
 function route(){
   const h=location.hash.replace('#','');let m;
+  const pv=view,pk=curK;
   if(SES){SES=null;const el=$('#player');if(el){el.hidden=true;el.innerHTML=''}document.body.classList.remove('in-player')}
   closeSheet();
   if(VIEWS.includes(h))view=h;
@@ -455,8 +451,12 @@ function route(){
   else if((m=/^b([1-7])$/.exec(h))){view='basic';curB=BASICS[+m[1]-1]}
   else if((m=/^k(\d+)$/.exec(h))&&BY_N[m[1]]){view='lesson';cur=BY_N[m[1]]}
   else if((m=/^guide-(u\d+)$/.exec(h))&&UBY[m[1]]){view='guide';curU=UBY[m[1]]}
+  else if((m=/^ch-(\d+)$/.exec(h))&&chapterAt(m[1])){view='chapter';curCh=+m[1]}
+  else if((m=/^kural-(\d+)$/.exec(h))&&kuralAt(m[1])){view='kread';curK=kuralAt(m[1])}
   else view='learn';
   if(view!=='cards')FC=null;
+  if(brkCtl){brkCtl.abort();brkCtl=null}
+  scrollId=view==='chapter'&&pv==='kread'&&pk&&pk.ch===curCh?'kc-'+pk.n:null;
   resetAsk=false;
   render(true);
 }
@@ -464,9 +464,9 @@ function render(top){
   applyPrefs();
   const tab=TAB_OF[view]||view;
   $$('[data-tab]').forEach(a=>{a.dataset.tab===tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
-  ({learn:renderLearn,practice:renderPractice,stories:renderStories,letters:renderLetters,profile:renderProfile,cards:renderCards,words:renderWords,basic:()=>renderBasic(curB),lesson:()=>renderLesson(cur),guide:()=>renderGuide(curU)})[view]();
+  ({learn:renderLearn,kural:renderKural,chapter:()=>renderChapter(curCh),kread:()=>renderKuralPage(curK),practice:renderPractice,stories:renderStories,letters:renderLetters,profile:renderProfile,cards:renderCards,words:renderWords,basic:()=>renderBasic(curB),lesson:()=>renderLesson(cur),guide:()=>renderGuide(curU)})[view]();
   refreshTop();
-  if(top){window.scrollTo(0,0);if(view==='learn')requestAnimationFrame(scrollToCurrent)}
+  if(top){window.scrollTo(0,0);if(view==='learn')requestAnimationFrame(scrollToCurrent);if(scrollId){const el=document.getElementById(scrollId);scrollId=null;if(el)el.scrollIntoView({block:'center'})}}
 }
 window.addEventListener('hashchange',route);
 
@@ -492,6 +492,12 @@ document.addEventListener('click',e=>{
   const chip=t.closest('[data-ask]');if(chip)return ask(chip.dataset.ask);
   if(t.closest('#askStop')){if(askCtl)askCtl.abort();return}
   const w=t.closest('.w');if(w&&view==='lesson')return selectCir(+w.dataset.cs.split(',')[0]);
+  const kr=t.closest('[data-kread]');if(kr){toggleRead(+kr.dataset.kread);if(view==='kread'){const b=$('#kStatus');if(b)b.innerHTML=kStatusHTML(curK)}else{const y=window.scrollY;render(false);window.scrollTo(0,y)}return}
+  const cr=t.closest('[data-chread]');if(cr){readChapter(+cr.dataset.chread);const y=window.scrollY;render(false);window.scrollTo(0,y);return}
+  const cp=t.closest('[data-chprac]');if(cp)return startChapter(+cp.dataset.chprac);
+  const pl=t.closest('[data-pal]');if(pl){libPal=+pl.dataset.pal;prefs.libPal=libPal;savePrefs();const y=window.scrollY;render(false);window.scrollTo(0,y);return}
+  const bk=t.closest('[data-brk]');if(bk)return breakDown(+bk.dataset.brk);
+  if(t.closest('#brkStop')){if(brkCtl)brkCtl.abort();return}
   const a=t.closest('[data-act]');if(!a)return;
   const act=a.dataset.act;
   if(act==='learn'||act==='undo'){markNode('k'+cur.n,act==='learn');if(act==='learn'){addKuralWords(cur);persist();checkAch({})}$('#doneBox').innerHTML=doneBoxHTML(cur,act==='learn',CARD_WORDS.filter(x=>x.Ls.includes(cur)).length);refreshTop()}
@@ -508,14 +514,15 @@ document.addEventListener('click',e=>{
   else if(act==='listen-on'){prefs.noListenUntil=0;savePrefs();render(false)}
   else if(act==='reset'){resetAsk=true;render(false)}
   else if(act==='reset-no'){resetAsk=false;render(false)}
-  else if(act==='reset-yes'){resetAsk=false;state={v:2,done:{},words:{},miss:{},xp:{},ach:{}};persist();toast('Progress erased.');render(false)}
+  else if(act==='reset-yes'){resetAsk=false;state=emptyState();persist();toast('Progress erased.');render(false)}
 });
 document.addEventListener('change',e=>{
   const id=e.target.id,map={setSfx:'sfx',setAuto:'auto',setSpk:'spk'};
   if(map[id]){prefs[map[id]]=e.target.checked;savePrefs();if(id==='setSfx'&&prefs.sfx)SFX.ok()}
 });
-app.addEventListener('input',e=>{if(e.target.id==='wordsQ')filterWords(e.target.value)});
-app.addEventListener('submit',e=>{if(e.target.id==='askForm'){e.preventDefault();const v=$('#askIn').value;if(v.trim())ask(v)}});
+app.addEventListener('input',e=>{if(e.target.id==='wordsQ')filterWords(e.target.value);else if(e.target.id==='libQ'){clearTimeout(libT);libT=setTimeout(runLibSearch,140)}});
+app.addEventListener('submit',e=>{if(e.target.id==='askForm'){e.preventDefault();const v=$('#askIn').value;if(v.trim())ask(v)}
+  else if(e.target.id==='libSearch'){e.preventDefault();const q=$('#libQ').value.trim();if(/^\d+$/.test(q)&&kuralAt(q)){libQ='';location.hash='#kural-'+(+q)}else{clearTimeout(libT);runLibSearch()}}});
 document.addEventListener('keydown',e=>{
   if(SES)return;
   if(e.key==='Escape'&&sheetEl){closeSheet();return}
