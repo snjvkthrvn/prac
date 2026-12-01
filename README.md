@@ -13,9 +13,11 @@ A Tamil course in one page: from the script to everyday conversation, with the T
 - **Start**: a welcome sets the daily goal; a placement test can skip whole sections.
 - **Lessons**: new-word cards, picture choice, meaning both ways, listening, match the pairs,
   sentence building from tiles (English, Tamil, spoken Tamil, by ear, kural lines), fill the blank,
-  typed answers. Tap any word in a sentence for its meaning. Mistakes come back at the end of a lesson,
+  typed answers. Tamil answers can be built from tiles or typed in Tamil script or Tanglish
+  (checked by sound, so *naan soru saappidugiren* counts), and every correct word order is accepted.
+  Tap any word, Tamil or English, for its meaning. Mistakes come back at the end of a lesson,
   and Claude can explain a wrong answer when the page runs as an artifact. Test out of any unit with three hearts.
-- **Practice**: mixed review, mistakes, spaced word review, listening, script, grammar, kural quiz, flashcards,
+- **Practice**: mixed review, mistakes, spaced word review, write in Tamil, listening, script, grammar, kural quiz, flashcards,
   and a searchable word list with strength meters.
 - **Stories**: eight short dialogues with comprehension questions.
 - **Progress**: XP, daily goal, streak, achievements, weekly chart. Stored in localStorage;

@@ -39,12 +39,12 @@ function exMatch(ws){
   if(out.length<3)return null;
   return{t:'match',pairs:out.map(w=>[{label:w.ta,lang:'ta',say:w.ta},{label:w.en}]),sids:out.map(w=>w.sid)};
 }
-function wordEx(w,easy){
+function wordEx(w,easy,hard){
   const u=UBY[w.unit];
   if(u&&u.spoken&&w.sp&&Math.random()<.6)return exSpokenWord(w);
-  const kinds=easy?[w.pic?exPic:exTaEn,exTaEn]:[exTaEn,exEnTa,exEnTa];
-  if(!easy&&w.pic)kinds.push(exPic);
-  if(!easy&&canListen())kinds.push(exListenWord,exListenWord);
+  const kinds=easy?[w.pic?exPic:exTaEn,exTaEn]:hard?[exEnTa,exTypeTaWord,exTypeTaWord,exTaEn]:[exTaEn,exEnTa,exEnTa];
+  if(!easy&&!hard&&w.pic)kinds.push(exPic);
+  if(!easy&&canListen())kinds.push(exListenWord);
   return pick(kinds)(w);
 }
 
@@ -59,9 +59,9 @@ function exBuildEn(s){
   return{t:'build',prompt:'Translate this sentence',show:s.ta,showSp:s.sp,audio:s.ta,lang:'en',tiles,answers:s.alts.map(a=>tokEn(a).map(x=>x.toLowerCase())),answerText:s.en,...S(s)};
 }
 function exBuildTa(s,listen){
-  const ans=tokTa(s.ta);
-  const tiles=shuffle([...ans,...extraTiles(ans,sentPool(s).flatMap(x=>shuffle(tokTa(x.ta))),ans.length<3?2:3,false)]);
-  return Object.assign({t:'build',prompt:'Write this in Tamil',showEn:s.en,lang:'ta',tiles,answers:[ans],answerText:s.ta,explain:sNote(s),...S(s)},
+  const ans=tokTa(s.ta),nm=nearMisses(ans).slice(0,2),nr=Math.max(1,(ans.length<3?2:3)-nm.length);
+  const tiles=shuffle([...ans,...nm,...extraTiles([...ans,...nm],sentPool(s).flatMap(x=>shuffle(tokTa(x.ta))),nr,false)]);
+  return Object.assign({t:'build',prompt:'Write this in Tamil',showEn:s.en,lang:'ta',tiles,answers:taVariants(ans),accept:taAccept(s),spokenSet:s.sp?taVariants(tokTa(s.sp)).map(v=>v.join(' ')):[],answerText:s.ta,explain:sNote(s),...S(s)},
     listen?{prompt:'Tap what you hear',showEn:'',audioOnly:true,audio:s.ta,explain:`“${esc(s.en)}”`}:{});
 }
 function exBuildSpoken(s){
@@ -80,11 +80,71 @@ function exTypeEn(s){return{t:'type',prompt:'Type this in English',show:s.ta,sho
 function sentEx(s,hard){
   const u=UBY[s.unit];
   if(u&&u.spoken&&s.sp&&Math.random()<.6)return exBuildSpoken(s);
-  const kinds=hard?[exBuildTa,exBuildTa,exTypeEn,exFill]:[exBuildEn,exBuildEn,exBuildTa,exFill];
+  const kinds=hard?[exBuildTa,exBuildTa,exTypeTa,exTypeTa,exTypeEn,exFill]:[exBuildEn,exBuildTa,exBuildTa,exFill];
   if(canListen())kinds.push(x=>exBuildTa(x,true));
   if(s.sp&&prefs.spk&&hard)kinds.push(exBuildSpoken);
   return pick(kinds)(s);
 }
+
+/* ---------- English → Tamil: accepted answers, near-miss tiles, typing, hints ---------- */
+// Tamil drops "I", "you" and "we" when the verb ending already says who, and a time word may lead the sentence.
+const PRO_DROP=new Set(['நான்','நீ','நீங்கள்','நாங்கள்','நாம்']);
+const TIME_W=new Set(['இன்று','நாளை','நேற்று','இப்போது','தினமும்','காலையில்','மாலையில்']);
+const SUBJ_W=new Set(['நான்','நீ','நீங்கள்','நாங்கள்','நாம்','அவன்','அவள்','அவர்','அவர்கள்','அப்பா','அம்மா','தாத்தா','பாட்டி','அண்ணன்','என்னால்']);
+const PERSON_END=/(ேன்|ோம்|ாய்|ீர்கள்|ீர்களா|ாயா|லாம்|லாமா)$/;
+function taVariants(toks){
+  const out=[toks],ti=toks.findIndex(t=>TIME_W.has(t));
+  if(ti>0){const v=toks.slice();v.splice(ti,1);v.unshift(toks[ti]);out.push(v)}
+  if(ti===0&&toks.length>2&&SUBJ_W.has(toks[1])){const v=toks.slice();[v[0],v[1]]=[v[1],v[0]];out.push(v)}
+  out.slice().forEach(v=>{const pi=v.findIndex(t=>PRO_DROP.has(t));if(pi>=0&&v.length>2&&PERSON_END.test(v[v.length-1]))out.push(v.filter((_,j)=>j!==pi))});
+  const seen=new Set();return out.filter(v=>{const k=v.join(' ');if(seen.has(k))return false;seen.add(k);return true});
+}
+function taAccept(s){const out=taVariants(tokTa(s.ta)).map(v=>v.join(' '));if(s.sp)taVariants(tokTa(s.sp)).forEach(v=>out.push(v.join(' ')));return [...new Set(out)]}
+// near misses: the same word with the wrong person, or its opposite, so building the answer tests grammar
+const SWAP={'இங்கே':'அங்கே','அங்கே':'இங்கே','எங்கே':'இங்கே','இந்த':'அந்த','அந்த':'இந்த','இந்தப்':'அந்தப்','இந்தச்':'அந்தச்','அந்தக்':'இந்தக்','வேண்டும்':'வேண்டாம்','வேண்டாம்':'வேண்டும்','வேண்டுமா':'வேண்டாமா',
+  'இன்று':'நேற்று','நேற்று':'நாளை','நாளை':'இன்று','என்':'உங்கள்','உங்கள்':'என்','நான்':'நாங்கள்','நாங்கள்':'நான்','அவன்':'அவள்','அவள்':'அவன்','இவன்':'இவள்','இவள்':'இவன்','மேலே':'கீழே','கீழே':'மேலே',
+  'வலது':'இடது','இடது':'வலது','பிடிக்கும்':'பிடிக்காது','பிடிக்காது':'பிடிக்கும்','தெரியும்':'தெரியாது','தெரியாது':'தெரியும்','முடியும்':'முடியாது','முடியாது':'முடியும்','இருக்கிறது':'இருக்கின்றன',
+  'இருக்கின்றன':'இருக்கிறது','எனக்கு':'உங்களுக்கு','எனக்குக்':'உங்களுக்குக்','எனக்குப்':'உங்களுக்குப்','எனக்குத்':'உங்களுக்குத்'};
+const PERS=['ார்கள்','ீர்கள்','ேன்','ோம்','ான்','ாள்','ார்','ாய்'];
+const TENSE_BASE=/(கிற|ந்த|த்த|ட்ட|ின|ன|வ|ப்ப|ய்த|ற்ற)$/;
+function nearMisses(toks){
+  const out=[];
+  toks.forEach(t=>{
+    if(SWAP[t])out.push(SWAP[t]);
+    const suf=PERS.find(x=>t.endsWith(x));
+    if(suf){const base=t.slice(0,-suf.length);if(TENSE_BASE.test(base))shuffle(PERS.filter(x=>x!==suf)).slice(0,2).forEach(x=>out.push(base+x))}
+    if(t.endsWith('கிறது'))out.push(t.slice(0,-5)+'கிறேன்');
+  });
+  return [...new Set(shuffle(out))].filter(x=>!toks.includes(x));
+}
+// typed Tamil is compared by sound, so Tamil script and Tanglish (naan, thanni, vanakkam) both work
+const romanize=x=>trWith(spokenWord,String(x));
+const SKEL=[[/zh/g,'l'],[/ndr/g,'nr'],[/ttr/g,'tr'],[/rr/g,'tr'],[/ng/g,'nk'],[/nj/g,'ns'],[/sh/g,'s'],[/ch/g,'s'],[/th/g,'t'],[/dh/g,'t'],[/ph/g,'p'],[/kh/g,'k'],[/gh/g,'k'],
+  [/j/g,'s'],[/z/g,'l'],[/d/g,'t'],[/g/g,'k'],[/b/g,'p'],[/w/g,'v'],[/f/g,'p'],[/q/g,'k'],[/x/g,'ks'],[/c/g,'s'],[/h/g,''],[/aa/g,'a'],[/ee/g,'i'],[/ii/g,'i'],[/oo/g,'u'],[/uu/g,'u'],[/ae/g,'e'],[/oa/g,'o'],[/(.)\1+/g,'$1']];
+function skel(x){x=String(x).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z\s]/g,' ');for(const [a,b] of SKEL)x=x.replace(a,b);return x.replace(/\s+/g,' ').trim()}
+function exTypeTa(s){return Object.assign(exBuildTa(s),{t:'typeta'})}
+function exTypeTaWord(w){return{t:'typeta',prompt:`Write <strong>“${esc(w.en)}”</strong> in Tamil`,lang:'ta',accept:[w.ta,...(w.sp?[w.sp]:[])],spokenSet:w.sp?[w.sp]:[],answerText:w.ta,explain:wNote(w),...W(w)}}
+// hints on the English side: what each word is in Tamil, or why it has no Tamil word
+const EN_FN={the:'Tamil has no word for “the”.',a:'ஒரு, or nothing at all',an:'ஒரு, or nothing at all',is:'Often no word at all. “Is (somewhere)” is இருக்கிறது.',am:'Often no word at all. “Am (somewhere)” is இருக்கிறேன்.',
+  are:'Often no word at all. “Are (somewhere)” is இருக்கிறார்கள்.',"i'm":'நான் (there is no word for “am”)',"it's":'அது (there is no word for “is”)',"that's":'அது (no word for “is”)',"what's":'என்ன',
+  "let's":'the -ஓம் ending: சாப்பிடுவோம் “let’s eat”',"don't":'a negative verb (-ஆதே, -ஆது) or வேண்டாம்',"can't":'முடியாது',"didn't":'-அவில்லை on the verb: வரவில்லை',to:'-க்கு (to a place or a person)',
+  in:'-இல் (in, at)',at:'-இல் (at a place) · -க்கு (at a time)',on:'மேலே (on top of) · -இல்',of:'-இன், -உடைய',with:'-ஓடு, -உடன் (together with) · -ஆல் (using)',from:'-இலிருந்து',
+  not:'இல்லை, or a negative verb ending',please:'the polite -ங்கள் ending, or தயவுசெய்து',will:'the future ending on the verb',do:'no separate word',does:'no separate word',did:'the past ending on the verb',
+  very:'மிகவும் (spoken ரொம்ப)',and:'-உம் on each word, or மற்றும்',but:'ஆனால்',so:'அதனால்',because:'ஏனென்றால்',if:'-ஆல் on the verb: வந்தால் “if (someone) comes”',than:'-ஐ விட',
+  have:'எனக்கு … இருக்கிறது, “to me there is”',has:'… இருக்கிறது, “there is”',can:'முடியும் (able) · தெரியும் (know how)',must:'வேண்டும்',may:'-லாம் on the verb',want:'வேண்டும் (with எனக்கு)',
+  i:'நான்',me:'என்னை, எனக்கு',my:'என்',you:'நீங்கள் (polite) · நீ (familiar)',your:'உங்கள் · உன்',he:'அவன் · அவர் (respectful)',him:'அவனை, அவனுக்கு',his:'அவனுடைய',she:'அவள் · அவர் (respectful)',
+  her:'அவளுடைய, அவளுக்கு',it:'அது',we:'நாங்கள் · நாம் (including you)',us:'எங்களை, எங்களுக்கு',our:'எங்கள் · நம்',they:'அவர்கள்',them:'அவர்களை, அவர்களுக்கு',their:'அவர்களுடைய',
+  this:'இது · இந்த (before a noun)',that:'அது · அந்த (before a noun)',these:'இவை',here:'இங்கே',there:'அங்கே',what:'என்ன',where:'எங்கே',who:'யார்',when:'எப்போது',why:'ஏன்',how:'எப்படி',which:'எது'};
+const EN_IDX={};
+WORDS.forEach(w=>w.alts.forEach(a=>{const k=a.toLowerCase().replace(/\(.*?\)/g,'').trim();if(k&&!/\s/.test(k))(EN_IDX[k]=EN_IDX[k]||[]).push(w)}));
+function enLookup(word){
+  const k=word.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z']/g,'');
+  if(EN_FN[k])return{fn:EN_FN[k]};
+  for(const t of [k,k.replace(/'s$/,''),k.replace(/ies$/,'y'),k.replace(/es$/,''),k.replace(/s$/,''),k.replace(/ing$/,''),k.replace(/ing$/,'e'),k.replace(/ed$/,''),k.replace(/ed$/,'e'),k.replace(/d$/,'')])
+    if(EN_IDX[t])return{ws:[...new Map(EN_IDX[t].map(w=>[w.ta,w])).values()].slice(0,3)};
+  return null;
+}
+const enTokens=x=>String(x).split(' ').map(t=>{const core=t.replace(/[.,!?;:“”"]/g,''),tail=t.slice(core.length);return core&&t.startsWith(core)?`<button type="button" class="hw" data-pl="hint" data-en="1" data-w="${esc(core)}">${esc(core)}</button>${esc(tail)}`:esc(t)}).join(' ');
 
 /* ---------- exercise builders: script and kurals ---------- */
 // wrap the older multiple-choice questions (script drills, kural questions) as player exercises
@@ -139,6 +199,8 @@ function showEx(){
   Object.assign(SES,{phase:'ask',sel:null,built:[],typed:'',result:null,confirm:false});
   const e=SES.queue[SES.i];
   if(e.t==='match'){const n=e.pairs.length;SES.m={L:shuffle(idx(n)),R:shuffle(idx(n)),sl:null,sr:null,done:new Set(),flash:null,missed:false}}
+  if(e.t==='build'&&e.lang==='ta'&&e.accept&&prefs.taInput==='type')e.t='typeta';
+  else if(e.t==='typeta'&&e.tiles&&prefs.taInput==='tiles')e.t='build';
   renderPlayer();
   if(e.t==='intro'){if(prefs.auto)say(e.w.ta)}
   else if(e.audio&&(e.audioOnly||prefs.auto))say(e.audio);
@@ -148,11 +210,12 @@ function canCheck(e){
   if(e.t==='pick')return SES.sel!=null;
   if(e.t==='build')return SES.built.length>0;
   if(e.t==='type')return !!normEn(SES.typed||'');
+  if(e.t==='typeta')return !!(SES.typed||'').trim();
   return false;
 }
 function check(){
   const e=SES.queue[SES.i];if(SES.phase!=='ask'||!canCheck(e))return;
-  let ok=false,almost=false,given='';
+  let ok=false,almost=false,given='',more={};
   if(e.t==='pick'){ok=SES.sel===e.ans;given=e.opts[SES.sel].label}
   else if(e.t==='build'){
     const toks=SES.built.map(i=>e.tiles[i]),norm=e.lang==='en'?toks.map(t=>t.toLowerCase()):toks;
@@ -160,8 +223,18 @@ function check(){
   }else if(e.t==='type'){
     const v=normEn(SES.typed),targets=e.answers.map(normEn);ok=targets.includes(v);given=SES.typed;
     if(!ok){const best=Math.min(...targets.map(t=>lev(t,v)));if(best<=Math.max(1,Math.floor(v.length/14))){ok=true;almost=true}}
+  }else if(e.t==='typeta'){
+    const raw=SES.typed.trim(),isTa=/[\u0B80-\u0BFF]/.test(raw),nT=x=>String(x).normalize('NFC').replace(/[.,!?;:“”"]/g,' ').replace(/\s+/g,' ').trim();
+    given=raw;let hit=isTa?e.accept.find(a=>nT(a)===nT(raw)):null;
+    if(hit)ok=true;
+    else{
+      const sk=skel(romanize(raw));let bd=1e9;
+      for(const a of e.accept){const d=lev(skel(romanize(a)),sk);if(d<bd){bd=d;hit=a}}
+      if(bd===0){ok=true;almost=isTa}else if(bd<=Math.max(1,Math.floor(sk.length/12))){ok=true;almost=true}
+    }
+    more={hit:ok?hit:null,latin:!isTa};
   }
-  SES.result={ok,almost,given};SES.phase='fb';
+  SES.result=Object.assign({ok,almost,given},more);SES.phase='fb';
   ok?SFX.ok():SFX.bad();
   record(e,ok);
   renderPlayer();
@@ -210,13 +283,14 @@ const hintTokens=s=>String(s).split(' ').map(t=>{const core=t.replace(/[.,!?;:�
 function showHint(b){
   const box=b.closest('.pl-in');if(!box)return;
   box.querySelectorAll('.hint-pop').forEach(x=>x.remove());
-  const w=b.dataset.w,g=HINT_OF[w],pop=document.createElement('div');
+  const w=b.dataset.w,g=HINT_OF[w],pop=document.createElement('div'),en=!!b.dataset.en,L=en?enLookup(w):null;
   pop.className='hint-pop';pop.setAttribute('role','status');
-  pop.innerHTML=`<span class="hp-ta" lang="ta">${esc(w)}</span>${prefs.tr==='off'?'':`<span class="hp-tr">${esc(tr(w))}</span>`}<span class="hp-en">${g?esc(g):'No hint for this word yet.'}</span>`;
+  pop.innerHTML=en?`<span class="hp-w">${esc(w)}</span>${!L?'<span class="hp-en">No hint for this word yet.</span>':L.fn?`<span class="hp-en">${taWrap(L.fn)}</span>`:L.ws.map(x=>`<span class="hp-row"><span class="hp-ta" lang="ta">${esc(x.ta)}</span>${prefs.tr==='off'?'':` <span class="hp-tr">${esc(tr(x.ta))}</span>`}</span>`).join('')}`
+    :`<span class="hp-ta" lang="ta">${esc(w)}</span>${prefs.tr==='off'?'':`<span class="hp-tr">${esc(tr(w))}</span>`}<span class="hp-en">${g?esc(g):'No hint for this word yet.'}</span>`;
   box.appendChild(pop);
   const r=b.getBoundingClientRect(),br=box.getBoundingClientRect();
   pop.style.left=Math.max(0,Math.min(r.left-br.left,br.width-pop.offsetWidth))+'px';pop.style.top=(r.bottom-br.top+6)+'px';
-  say(w);
+  if(!en)say(w);else if(L&&L.ws)say(L.ws[0].ta);
 }
 function mdHTML(text){return esc(text).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').split(/\n{2,}/).map(b=>{const L=b.split('\n');return L.every(l=>/^\s*([-*•]|\d+\.)\s+/.test(l))?'<ul>'+L.map(l=>'<li>'+l.replace(/^\s*([-*•]|\d+\.)\s+/,'')+'</li>').join('')+'</ul>':'<p>'+L.join('<br>')+'</p>'}).join('')}
 const trLine=(s,cls)=>prefs.tr==='off'?'':`<p class="tr ${cls||'ex-tr'}">${esc(tr(s))}</p>`;
@@ -226,7 +300,7 @@ function srcHTML(e){
   else if(e.big)h+=`<div class="ex-big">${e.audio?`<button type="button" class="aud" data-say="${esc(e.audio)}" aria-label="Hear it">${ICON.spk}</button>`:''}<span class="ex-big-ta" lang="ta">${esc(e.big)}</span></div>${e.noTr?'':trLine(e.big,'ex-tr center')}`;
   if(e.show)h+=`<div class="bubble"><button type="button" class="aud" data-say="${esc(e.audio||e.show)}" aria-label="Hear it">${ICON.spk}</button><div class="b-in"><p class="b-ta" lang="ta">${hintTokens(e.show)}</p>${trLine(e.show,'b-tr')}${e.showSp&&prefs.spk?`<p class="b-sp"><span class="label">Spoken</span>${ta(e.showSp)}</p>`:''}</div></div>`;
   if(e.showWritten)h+=`<div class="bubble"><button type="button" class="aud" data-say="${esc(e.showWritten)}" aria-label="Hear it">${ICON.spk}</button><div class="b-in"><p class="b-lab">Written</p><p class="b-ta" lang="ta">${hintTokens(e.showWritten)}</p>${trLine(e.showWritten,'b-tr')}</div></div>`;
-  if(e.showEn)h+=`<div class="bubble en"><div class="b-in"><p class="b-en">${esc(e.showEn)}</p></div></div>`;
+  if(e.showEn)h+=`<div class="bubble en"><div class="b-in"><p class="b-en">${enTokens(e.showEn)}</p></div></div>`;
   if(e.kural)h+=`<p class="q-kural" lang="ta">${e.kural}</p>${e.kuralEn?`<p class="muted small center">“${esc(e.kuralEn)}”</p>`:''}`;
   if(e.quote)h+=`<p class="ex-quote">“${esc(e.quote)}”</p>`;
   return h;
@@ -271,7 +345,8 @@ function bodyHTML(e){
   if(e.t==='match')return h+matchHTML(e);
   h+=srcHTML(e);
   if(e.t==='pick')h+=optsHTML(e);
-  else if(e.t==='build')h+=buildHTML(e);
+  else if(e.t==='build')h+=buildHTML(e)+(e.lang==='ta'&&e.accept&&SES.phase==='ask'?'<p class="type-help"><button type="button" class="linkbtn" data-pl="typeit">Type it instead</button></p>':'');
+  else if(e.t==='typeta')h+=`<label class="sr" for="plType">Your answer in Tamil</label><textarea id="plType" class="ex-type ta-type" rows="2" placeholder="Type in Tamil, or in English letters" autocomplete="off" autocapitalize="off" spellcheck="false"${SES.phase==='fb'?' disabled':''}>${esc(SES.typed||'')}</textarea><p class="type-help">Tamil script or English letters both work: <em>naan</em> for <span lang="ta">நான்</span>, <em>thanni</em> for <span lang="ta">தண்ணி</span>.${e.tiles&&SES.phase==='ask'?' <button type="button" class="linkbtn" data-pl="tiles">Use word tiles</button>':''}</p>`;
   else if(e.t==='type')h+=`<label class="sr" for="plType">Your answer</label><textarea id="plType" class="ex-type" rows="3" placeholder="Type in English" autocomplete="off" autocapitalize="off" spellcheck="false"${SES.phase==='fb'?' disabled':''}>${esc(SES.typed||'')}</textarea>`;
   return h;
 }
@@ -288,13 +363,21 @@ function footHTML(e){
     const r=SES.result;
     if(r.ok){
       const p=pick(PRAISE);let extra='';
-      if(r.almost)extra+=`<p>Watch the spelling: ${esc(e.answerText)}</p>`;
+      if(e.t==='typeta'){
+        const h=r.hit||e.answerText,spk=(e.spokenSet||[]).includes(h);
+        if(r.almost)extra+=`<p>Close. The exact spelling is ${ta(h)}</p>`;
+        else if(r.latin)extra+=`<p>In Tamil script: ${ta(h)}${prefs.tr!=='off'?` <span class="tr">${esc(tr(h))}</span>`:''}</p>`;
+        if(spk)extra+=`<p class="fb-x">That's the spoken form. Written Tamil: ${ta(e.answerText)}</p>`;
+        else if(tokTa(h).join(' ')!==tokTa(e.answerText).join(' '))extra+=`<p class="fb-x">Also right: ${ta(e.answerText)}</p>`;
+      }
+      else if(r.almost)extra+=`<p>Watch the spelling: ${esc(e.answerText)}</p>`;
       else if(e.t==='build'&&e.lang==='en'&&normEn(r.given)!==normEn(e.answerText))extra+=`<p>Also correct: ${esc(e.answerText)}</p>`;
-      if(e.explain)extra+=`<p class="fb-x">${e.explain}</p>`;
+      else if(e.t==='build'&&e.lang==='ta'&&e.accept&&r.given!==tokTa(e.answerText).join(' '))extra+=`<p class="fb-x">Also right: ${ta(e.answerText)}</p>`;
+      if(e.explain&&!(e.t==='typeta'&&(e.spokenSet||[]).includes(r.hit)))extra+=`<p class="fb-x">${e.explain}</p>`;
       if(SES.combo>=5&&SES.combo%5===0)extra+=`<p class="fb-combo">${SES.combo} in a row!</p>`;
       return wrap('is-ok',`<div class="fb-h">${ICON.check} ${p[0]} <span>${p[1]}</span></div>${extra}`,`<button type="button" class="btn big ok" data-pl="continue">Continue</button>`);
     }
-    const ex=sample&&!SES.expl&&['pick','build','type'].includes(e.t)?`<button type="button" class="btn ghost" data-pl="explain">Explain</button>`:'';
+    const ex=sample&&!SES.expl&&['pick','build','type','typeta'].includes(e.t)?`<button type="button" class="btn ghost" data-pl="explain">Explain</button>`:'';
     return wrap('is-bad',`<div class="fb-h">Correct answer:</div><p class="fb-ans">${answerHTML(e)}</p>${e.explain?`<p class="fb-x">${e.explain}</p>`:''}`,`${ex}<button type="button" class="btn big bad" data-pl="continue">Got it</button>`);
   }
   const listen=e.audioOnly?`<button type="button" class="btn ghost" data-pl="skip">Can't listen now</button>`:'';
@@ -371,6 +454,7 @@ function onPlayerClick(ev){
   if(a==='leave'||a==='close')return closePlayer();
   if(a==='retry'){const o=SES.retryCfg;closePlayer();if(o)o();return}
   if(a==='hint')return showHint(b);
+  if((a==='typeit'||a==='tiles')&&SES.phase==='ask'){const e=SES.queue[SES.i];e.t=a==='typeit'?'typeta':'build';prefs.taInput=a==='typeit'?'type':'tiles';savePrefs();SES.built=[];SES.typed='';renderPlayer();const x=$('#plType');if(x)x.focus();return}
   if(a==='explain')return explain();
   if(SES.phase==='fb'&&a!=='continue')return;
   if(a==='opt'){SES.sel=i;SFX.tap();const e=SES.queue[SES.i];const o=e.opts[i];if(o.lang==='ta'&&!e.audioOnly&&prefs.auto&&speech==='browser')say(o.label);renderPlayer();return}

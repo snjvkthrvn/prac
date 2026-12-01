@@ -54,15 +54,15 @@ function unitLessonEx(u,lv){
   const A=chunk(ws,3,0),B=chunk(ws,3,1),C=chunk(ws,3,2),S1=chunk(ss,3,0),S2=chunk(ss,3,1),S3=chunk(ss,3,2);
   if(!nodeDone(u.id+'-L'+lv)&&u.guide.points[lv-1])ex.push({t:'tip',p:u.guide.points[lv-1],unit:u.title});
   if(lv===1){A.forEach(w=>{teach(w);ex.push(wordEx(w,true))});ex.push(exMatch(A));shuffle(A).slice(0,4).forEach(w=>ex.push(wordEx(w)))}
-  else if(lv===2){B.forEach(w=>{teach(w);ex.push(wordEx(w,true))});ex.push(exMatch([...B,...shuffle(A).slice(0,2)]));S1.forEach(s=>ex.push(exBuildEn(s)));shuffle(B).slice(0,2).forEach(w=>ex.push(wordEx(w)))}
+  else if(lv===2){B.forEach(w=>{teach(w);ex.push(wordEx(w,true))});ex.push(exMatch([...B,...shuffle(A).slice(0,2)]));S1.forEach((s,i)=>ex.push(i%2?exBuildTa(s):exBuildEn(s)));shuffle(B).slice(0,2).forEach(w=>ex.push(wordEx(w)))}
   else if(lv===3){C.forEach(w=>{teach(w);ex.push(wordEx(w,true))});ex.push(exMatch([...C,...shuffle([...A,...B]).slice(0,2)]));S2.forEach(s=>ex.push(sentEx(s)));shuffle(C).slice(0,2).forEach(w=>ex.push(wordEx(w)))}
-  else{S3.forEach(s=>ex.push(sentEx(s)));shuffle([...S1,...S2]).slice(0,4).forEach(s=>ex.push(sentEx(s,true)));ex.push(exMatch(ws));shuffle(ss).slice(0,2).forEach(s=>ex.push(exFill(s)))}
+  else{S3.forEach(s=>ex.push(sentEx(s,true)));shuffle([...S1,...S2]).slice(0,4).forEach(s=>ex.push(sentEx(s,true)));ex.push(exMatch(ws));shuffle(ss).slice(0,2).forEach(s=>ex.push(exFill(s)))}
   return ex.filter(Boolean);
 }
 function unitReviewEx(u){
   if(u.script)return shuffle(BASICS[u.bi].items()).slice(0,12).map(exScript);
   const ws=shuffle(unitWords(u)),ss=shuffle(unitSents(u)),ex=[];
-  ws.slice(0,4).forEach(w=>ex.push(wordEx(w)));
+  ws.slice(0,4).forEach(w=>ex.push(wordEx(w,false,true)));
   ss.slice(0,7).forEach(s=>ex.push(sentEx(s,true)));
   ex.push(exMatch(ws.slice(4)));
   ss.slice(7,9).forEach(s=>ex.push(exFill(s)));
@@ -152,6 +152,9 @@ const PRACTICE={
   mistakes:{icon:'target',title:'Mistakes',d:'Questions you got wrong recently. Each comes back until you get it right.',count:()=>missKeys().length,build:()=>missKeys().slice(0,12).map(exFromKey).filter(Boolean)},
   words:{icon:'cards',title:'Words',d:'Spaced review of the words you have learned, strongest last.',count:()=>dueWordIds().length,
     build:()=>{let ids=dueWordIds();if(ids.length<6)ids=ids.concat(Object.keys(state.words).filter(i=>!ids.includes(i)).sort((a,b)=>state.words[a].s-state.words[b].s));return shuffle(ids.slice(0,12)).map(exForWordId).filter(Boolean)}},
+  write:{icon:'pen',title:'Write in Tamil',d:'English to Tamil: build and type sentences and words from the units you have started.',count:()=>null,
+    build:()=>{const us=learnedUnits().length?learnedUnits():UNITS.slice(0,2);const ss=shuffle(SENTS.filter(x=>us.some(u=>u.id===x.unit))).slice(0,8),ws=shuffle(WORDS.filter(w=>us.some(u=>u.id===w.unit))).slice(0,4);
+      return shuffle([...ss.map((x,i)=>i%2?exTypeTa(x):exBuildTa(x)),...ws.map(exTypeTaWord)])}},
   listen:{icon:'ear',title:'Listening',d:'Hear sentences and words, then build what you heard.',count:()=>null,
     build:()=>{const us=learnedUnits().length?learnedUnits():UNITS.slice(0,2);const ss=shuffle(SENTS.filter(s=>us.some(u=>u.id===s.unit))).slice(0,6),ws=shuffle(WORDS.filter(w=>us.some(u=>u.id===w.unit))).slice(0,4);return shuffle([...ss.map(s=>exBuildTa(s,true)),...ws.map(exListenWord)])}},
   script:{icon:'book',title:'Reading the script',d:'Vowels, consonants, vowel signs and whole words.',count:()=>null,build:()=>shuffle(BASICS.slice(0,4).flatMap(B=>B.items())).slice(0,12).map(exScript)},

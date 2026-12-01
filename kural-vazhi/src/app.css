@@ -399,3 +399,11 @@ body.no-speech .aud,body.no-speech .aud-i{display:none}
 .kotd-n{font:600 1rem var(--f-kural);color:var(--turmeric)}
 .kotd-k{font:600 clamp(1.05rem,3.6vw,1.3rem)/1.6 var(--f-kural);margin:8px 0 2px}
 .kotd-en{margin:8px 0 10px;max-width:62ch}
+
+/* English to Tamil */
+.type-help{margin:12px 2px 0;font-size:.88rem;color:var(--ink-2)}
+.type-help .linkbtn{font-size:.88rem}
+.ex-type.ta-type{font:600 1.15rem/1.5 var(--f-ta)}
+.hp-w{font-weight:800}
+.hp-row{display:block}
+.b-en .hw{border-bottom-color:color-mix(in srgb,var(--ink-2) 45%,transparent)}

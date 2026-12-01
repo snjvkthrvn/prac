@@ -30,7 +30,8 @@ const ICON={
  cards:svg('<rect x="3.5" y="6" width="12" height="15" rx="2"/><path d="M8.5 3h10a2 2 0 0 1 2 2v13"/>'),
  redo:svg('<path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/>'),
  target:svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>'),
- jump:svg('<path d="M12 20V6M6 11l6-6 6 6M5 21h14"/>')
+ jump:svg('<path d="M12 20V6M6 11l6-6 6 6M5 21h14"/>'),
+ pen:svg('<path d="M4 20l4.5-1L19 8.5 15.5 5 5 15.5zM13.5 7l3.5 3.5"/>')
 };
 const SPK=ICON.spk,CHECK=ICON.check;
 
