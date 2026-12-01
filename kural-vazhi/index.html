@@ -749,6 +749,12 @@ body.no-speech .aud,body.no-speech .aud-i{display:none}
 .wl-g h2{font-size:1.1rem}
 @media (max-width:560px){.wl{grid-template-columns:minmax(0,1fr) auto auto;}.wl-en{grid-column:1/-1;grid-row:2}.wl .meter{grid-column:2;grid-row:1}.wl .due{display:none}.wl .icon{grid-column:3;grid-row:1}.goal-pick{grid-template-columns:minmax(0,1fr)}}
 
+.kotd{margin-top:14px;padding:16px 18px;border:1px solid var(--leaf-edge);border-radius:18px;background:var(--leaf)}
+.kotd-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.kotd-n{font:600 1rem var(--f-kural);color:var(--turmeric)}
+.kotd-k{font:600 clamp(1.05rem,3.6vw,1.3rem)/1.6 var(--f-kural);margin:8px 0 2px}
+.kotd-en{margin:8px 0 10px;max-width:62ch}
+
 </style>
 
 <header class="top">
@@ -1414,7 +1420,63 @@ points:[
 {h:"-இல் becomes -ல, -ஆக becomes -ஆ",b:"வீட்டில் → வீட்டுல, சென்னையில் → சென்னையில. நன்றாக → நல்லா.",ex:[["வீட்டில் → வீட்டுல","at home"],["நன்றாக → நல்லா","well"]]},
 {h:"-அது becomes -உச்சு",b:"வந்தது → வந்துச்சு, ஆகிவிட்டது → ஆச்சு.",ex:[["வந்தது → வந்துச்சு","it came"]]}]},
 words:[["இருக்கிறது","is|there is","இருக்கு",""],["இருக்கிறேன்","I am","இருக்கேன்",""],["போகிறேன்","I am going","போறேன்",""],["வருகிறேன்","I am coming","வரேன்",""],["சொல்கிறேன்","I am saying","சொல்றேன்",""],["செய்கிறாய்","you are doing","பண்ற",""],["அவர்கள்","they","அவங்க",""],["நாங்கள்","we","நாங்க",""],["வீட்டில்","at home","வீட்டுல",""],["நன்றாக","well","நல்லா",""],["வந்தது","it came","வந்துச்சு",""],["ஆகிவிட்டது","it has become|it's done","ஆச்சு",""],["தெரியவில்லை","don't know","தெரியல",""],["வாருங்கள்","please come","வாங்க",""]],
-sents:[["நான் வீட்டுக்குப் போகிறேன்.","I am going home.|I'm going home.","நான் வீட்டுக்குப் போறேன்."],["அவர்கள் இப்போது வருகிறார்கள்.","They are coming now.","அவங்க இப்ப வராங்க."],["இன்று மழை வந்தது.","It rained today.","இன்னைக்கு மழை வந்துச்சு."],["சாப்பாடு நன்றாக இருக்கிறது.","The food is good.|The food is nice.","சாப்பாடு நல்லா இருக்கு."],["எனக்குத் தெரியவில்லை.","I don't know.|I do not know.","எனக்குத் தெரியல."],["என்ன சொல்கிறீர்கள்?","What are you saying?","என்ன சொல்றீங்க?"],["மிகவும் நன்றி.","Thank you very much.|Thanks a lot.","ரொம்ப நன்றி."],["வேலை முடிந்துவிட்டது.","The work is finished.|The work is done.","வேலை முடிஞ்சுது."],["நாங்கள் நாளை வருவோம்.","We will come tomorrow.","நாங்க நாளைக்கு வருவோம்."],["அவள் எங்கே இருக்கிறாள்?","Where is she?","அவ எங்க இருக்கா?"],["உள்ளே வாருங்கள்.","Please come in.|Come in, please.","உள்ள வாங்க."]]}
+sents:[["நான் வீட்டுக்குப் போகிறேன்.","I am going home.|I'm going home.","நான் வீட்டுக்குப் போறேன்."],["அவர்கள் இப்போது வருகிறார்கள்.","They are coming now.","அவங்க இப்ப வராங்க."],["இன்று மழை வந்தது.","It rained today.","இன்னைக்கு மழை வந்துச்சு."],["சாப்பாடு நன்றாக இருக்கிறது.","The food is good.|The food is nice.","சாப்பாடு நல்லா இருக்கு."],["எனக்குத் தெரியவில்லை.","I don't know.|I do not know.","எனக்குத் தெரியல."],["என்ன சொல்கிறீர்கள்?","What are you saying?","என்ன சொல்றீங்க?"],["மிகவும் நன்றி.","Thank you very much.|Thanks a lot.","ரொம்ப நன்றி."],["வேலை முடிந்துவிட்டது.","The work is finished.|The work is done.","வேலை முடிஞ்சுது."],["நாங்கள் நாளை வருவோம்.","We will come tomorrow.","நாங்க நாளைக்கு வருவோம்."],["அவள் எங்கே இருக்கிறாள்?","Where is she?","அவ எங்க இருக்கா?"],["உள்ளே வாருங்கள்.","Please come in.|Come in, please.","உள்ள வாங்க."]]},
+{id:"u21",ta:"முடியும், வேண்டும்",title:"Can and must",story:"plans",kurals:[],
+guide:{intro:"Most Tamil modals sit after a verb's infinitive, the -அ form: வர, போக, பேச. Learn four of them and you can ask, permit, refuse and insist.",
+points:[
+{h:"The infinitive: -அ",b:"வா → வர “to come”, போ → போக “to go”, பேசு → பேச “to speak”, படி → படிக்க “to study”. Every modal below follows this form.",ex:[["வர · போக · பேச","to come · to go · to speak"],["படிக்க · சாப்பிட","to study · to eat"]]},
+{h:"Can: -ஆல் … முடியும்",b:"The person takes -ஆல் and the verb takes முடியும், “is possible”: என்னால் வர முடியும் “I can come”. The negative is முடியாது.",ex:[["என்னால் இன்று வர முடியாது.","I can't come today."],["உங்களால் தமிழ் பேச முடியுமா?","Can you speak Tamil?"]]},
+{h:"Know how to: -க்கு … தெரியும்",b:"Skills use தெரியும், “is known”: எனக்கு நீந்தத் தெரியும் “I know how to swim”.",ex:[["எனக்கு நீந்தத் தெரியும்.","I can swim."]]},
+{h:"Must, may, must not",b:"வேண்டும் “must” (spoken -ணும்: போகணும்), -லாம் “may” (உட்காரலாம் “you may sit”; with -ஆ it suggests: போகலாமா? “shall we go?”), கூடாது “must not”.",ex:[["நான் போக வேண்டும்.","I have to go."],["நாம் போகலாமா?","Shall we go?"],["இங்கே புகைபிடிக்கக் கூடாது.","No smoking here."]]}]},
+words:[["முடியாது","can't|cannot","",""],["கூடாது","must not|should not","",""],["என்னால்","I am able (by me)","என்னால",""],["உங்களால்","you are able (by you)","உங்களால",""],["நீந்த","to swim","","🏊"],["பாட","to sing","","🎤"],["ஆட","to dance","","💃"],["ஓட்ட","to drive","","🚗"],["பேச","to speak","",""],["வர","to come","",""],["போக","to go","",""],["போகலாம்","(we) may go|can go","போலாம்",""],["உட்காரலாம்","(you) may sit","",""]],
+sents:[["என்னால் இன்று வர முடியாது.","I can't come today.|I cannot come today.","என்னால இன்னைக்கு வர முடியாது."],["எனக்கு நீந்தத் தெரியும்.","I know how to swim.|I can swim.",""],["அவளுக்குப் பாடத் தெரியும்.","She knows how to sing.|She can sing.",""],["நான் வீட்டுக்குப் போக வேண்டும்.","I have to go home.|I must go home.","நான் வீட்டுக்குப் போகணும்."],["நீங்கள் இங்கே உட்காரலாம்.","You may sit here.|You can sit here.","நீங்க இங்க உட்காரலாம்."],["இங்கே புகைபிடிக்கக் கூடாது.","You must not smoke here.|No smoking here.","இங்க சிகரெட் பிடிக்கக் கூடாது."],["நாம் போகலாமா?","Shall we go?|Can we go?","நாம போலாமா?"],["நீ கவலைப்படக் கூடாது.","You shouldn't worry.|You must not worry.",""],["எனக்குக் கார் ஓட்டத் தெரியாது.","I don't know how to drive a car.|I can't drive a car.",""],["உங்களால் தமிழ் பேச முடியுமா?","Can you speak Tamil?","உங்களால தமிழ் பேச முடியுமா?"],["நான் தினமும் படிக்க வேண்டும்.","I have to study every day.|I must study every day.","நான் தினமும் படிக்கணும்."]]},
+
+{id:"u22",ta:"என்றால், போது",title:"If and when",kurals:[],
+guide:{intro:"Tamil builds “if” and “when” into the verb itself. Add -ஆல் for “if”, and -உம்போது for “when” or “while”.",
+points:[
+{h:"If: -ஆல்",b:"Past stem + -ஆல்: வந்தால் “if (someone) comes”, இருந்தால் “if there is”, பெய்தால் “if it rains”. The main verb carries the tense. Spoken: -ஆ (வந்தா, இருந்தா).",ex:[["மழை பெய்தால்","if it rains"],["நேரம் இருந்தால் வாருங்கள்.","Come if you have time."]]},
+{h:"When, while: -உம்போது",b:"The -உம் form + போது “time”: வரும்போது “when (he) comes”, சாப்பிடும்போது “while eating”.",ex:[["அவன் வரும்போது எனக்குச் சொல்லுங்கள்.","Tell me when he comes."]]},
+{h:"As soon as: -அவுடன்",b:"வந்தவுடன் “as soon as (she) came”. Spoken: வந்ததும்.",ex:[["அம்மா வந்தவுடன் சாப்பிடுவோம்.","We will eat as soon as Amma comes."]]},
+{h:"Won't: மாட்டேன்",b:"Infinitive + மாட்டேன் “I won't”, மாட்டான் “he won't”, மாட்டாள் “she won't”, மாட்டார்கள் “they won't”. It refuses, or denies a habit.",ex:[["நான் வர மாட்டேன்.","I won't come."]]}]},
+words:[["வந்தால்","if (someone) comes","வந்தா",""],["இருந்தால்","if there is|if (it) is","இருந்தா",""],["பெய்தால்","if it rains","பெஞ்சா","🌧️"],["கேட்டால்","if (you) ask","கேட்டா",""],["வரும்போது","when (someone) comes","",""],["சாப்பிடும்போது","while eating","",""],["வந்தவுடன்","as soon as (someone) came","வந்ததும்",""],["மாட்டேன்","I won't","",""],["சிறுவயதில்","in childhood|when young","சின்ன வயசுல","🧒"],["சீக்கிரம்","early|soon","",""],["தாமதம்","delay|lateness","லேட்","⏰"],["உடனே","at once|immediately","",""]],
+sents:[["மழை பெய்தால் நான் வர மாட்டேன்.","If it rains, I won't come.|I won't come if it rains.","மழை பெஞ்சா நான் வர மாட்டேன்."],["நேரம் இருந்தால் வாருங்கள்.","Come if you have time.|If you have time, come.","நேரம் இருந்தா வாங்க."],["பசித்தால் சாப்பிடுங்கள்.","Eat if you are hungry.|If you are hungry, eat.","பசிச்சா சாப்பிடுங்க."],["நீங்கள் கேட்டால் அவர் சொல்வார்.","If you ask, he will tell you.|If you ask, she will tell you.","நீங்க கேட்டா அவரு சொல்லுவாரு."],["நான் சிறுவயதில் மதுரையில் இருந்தேன்.","When I was young, I lived in Madurai.|In my childhood I lived in Madurai.","நான் சின்ன வயசுல மதுரையில இருந்தேன்."],["அவன் வரும்போது எனக்குச் சொல்லுங்கள்.","Tell me when he comes.|When he comes, tell me.","அவன் வரும்போது எனக்குச் சொல்லுங்க."],["நான் சாப்பிடும்போது தொலைக்காட்சி பார்க்க மாட்டேன்.","I don't watch TV while I eat.|I don't watch TV while eating.","நான் சாப்பிடும்போது டிவி பாக்க மாட்டேன்."],["நீ சீக்கிரம் வந்தால் நாம் சேர்ந்து போகலாம்.","If you come early, we can go together.","நீ சீக்கிரம் வந்தா நாம சேர்ந்து போலாம்."],["அம்மா வந்தவுடன் சாப்பிடுவோம்.","We will eat as soon as Amma comes.","அம்மா வந்ததும் சாப்பிடுவோம்."],["தாமதம் ஆனால் உடனே சொல்லுங்கள்.","If you are late, tell me at once.|Tell me at once if you are late.","லேட் ஆனா உடனே சொல்லுங்க."]]},
+
+{id:"u23",ta:"ஒப்பிடுதல்",title:"Comparing",kurals:[],
+guide:{intro:"Comparison needs no -er or -est in Tamil: you compare against something with -ஐ விட, and intensify with மிக.",
+points:[
+{h:"Than: X-ஐ விட",b:"Put -ஐ on the thing you compare against, then விட: என்னை விட உயரம் “taller than me”. The describing word itself doesn't change.",ex:[["அண்ணன் என்னை விட உயரம்.","My brother is taller than me."],["சென்னை மதுரையை விடப் பெரியது.","Chennai is bigger than Madurai."]]},
+{h:"Most: மிக",b:"மிக before a describing word means “very” or “most”: மிகப் பெரிய “very big, biggest”. Context tells you which. Spoken: ரொம்ப.",ex:[["மிகப் பெரிய கோயில்","the biggest temple"]]},
+{h:"Same and like",b:"ஒரே “the same”; மாதிரி or போல “like”: ஒரே விலை “the same price”, அம்மா மாதிரி “like Mother”.",ex:[["இரண்டும் ஒரே விலை.","Both are the same price."],["அவள் அம்மா மாதிரி பாடுகிறாள்.","She sings like her mother."]]}]},
+words:[["விட","than","",""],["மிக","very|most","ரொம்ப",""],["உயரம்","tall|height","","📏"],["குட்டை","short (in height)","",""],["வேகமாக","fast|quickly","ஸ்பீடா","🏎️"],["இரண்டும்","both","ரெண்டும்",""],["ஒரே","the same|one and the same","",""],["மாதிரி","like|similar to","",""],["சிறந்த","best|excellent","",""],["மொழி","language","","🗣️"],["உணவகம்","restaurant","ஹோட்டல்","🍽️"],["பழமையான","ancient|very old","",""]],
+sents:[["அண்ணன் என்னை விட உயரம்.","My elder brother is taller than me.|My brother is taller than me.",""],["ரயில் பேருந்தை விட வேகமாகப் போகும்.","The train goes faster than the bus.","ட்ரெயின் பஸ்ஸ விட ஸ்பீடா போகும்."],["இது அதை விட மலிவு.","This is cheaper than that.","இது அத விட மலிவு."],["இந்த ஊரில் இதுதான் மிகப் பெரிய கோயில்.","This is the biggest temple in this town.","இந்த ஊருல இதுதான் ரொம்பப் பெரிய கோயில்."],["தமிழ் மிகப் பழமையான மொழி.","Tamil is a very old language.|Tamil is a very ancient language.","தமிழ் ரொம்பப் பழமையான மொழி."],["இரண்டும் ஒரே விலை.","Both are the same price.","ரெண்டும் ஒரே விலை."],["அவள் அம்மா மாதிரி பாடுகிறாள்.","She sings like her mother.","அவ அம்மா மாதிரி பாடுறா."],["மாம்பழம் வாழைப்பழத்தை விட இனிப்பு.","Mangoes are sweeter than bananas.|The mango is sweeter than the banana.","மாம்பழம் வாழைப்பழத்த விட இனிப்பு."],["இது சிறந்த உணவகம்.","This is the best restaurant.|This is an excellent restaurant.","இது பெஸ்ட் ஹோட்டல்."],["சென்னை மதுரையை விடப் பெரியது.","Chennai is bigger than Madurai.","சென்னை மதுரைய விடப் பெரிசு."]]},
+
+{id:"u24",ta:"விலங்குகள்",title:"Animals",kurals:[],
+guide:{intro:"Animals take அது, the “it” form, so their verbs end in -கிறது (spoken -குது).",
+points:[
+{h:"Animals are “it”",b:"நாய் குரைக்கிறது “the dog barks”, பூனை குடிக்கிறது “the cat drinks”. Plural animals take இருக்கின்றன in writing; in speech, just இருக்கு.",ex:[["நாய் குரைக்கிறது.","The dog is barking."]]},
+{h:"Animal sounds are verbs",b:"Dogs குரை, crows கரை, roosters கூவு. Each sound has its own verb.",ex:[["காகம் கரைகிறது.","The crow is cawing."],["சேவல் கூவுகிறது.","The rooster crows."]]},
+{h:"With a person: -இடம்",b:"For what people own, Tamil often says “with X there is”: தாத்தாவிடம் இரண்டு மாடுகள் இருக்கின்றன “Grandpa has two cows”. Spoken: தாத்தாகிட்ட.",ex:[["தாத்தாவிடம் இரண்டு மாடுகள் இருக்கின்றன.","Grandpa has two cows."]]}]},
+words:[["நாய்","dog","","🐕"],["பூனை","cat","","🐈"],["மாடு","cow","","🐄"],["ஆடு","goat","","🐐"],["யானை","elephant","","🐘"],["குதிரை","horse","","🐎"],["குரங்கு","monkey","","🐒"],["பாம்பு","snake","","🐍"],["மீன்","fish","","🐟"],["கோழி","hen|chicken","","🐔"],["சேவல்","rooster","","🐓"],["மயில்","peacock","","🦚"],["புலி","tiger","","🐅"],["சிங்கம்","lion","","🦁"],["எலி","rat|mouse","","🐀"],["காகம்","crow","காக்கா",""]],
+sents:[["நாய் குரைக்கிறது.","The dog is barking.","நாய் குலைக்குது."],["பூனை பால் குடிக்கிறது.","The cat is drinking milk.","பூனை பால் குடிக்குது."],["யானை மிகப் பெரியது.","The elephant is very big.","யானை ரொம்பப் பெரிசு."],["மயில் நம் தேசியப் பறவை.","The peacock is our national bird.","மயில் நம்ம தேசியப் பறவை."],["குரங்கு மரத்தில் ஏறுகிறது.","The monkey is climbing the tree.","குரங்கு மரத்துல ஏறுது."],["பாம்பைப் பார்த்தால் எனக்குப் பயம்.","I get scared when I see a snake.|Snakes scare me.","பாம்பப் பாத்தா எனக்குப் பயம்."],["தாத்தாவிடம் இரண்டு மாடுகள் இருக்கின்றன.","Grandpa has two cows.|Grandfather has two cows.","தாத்தாகிட்ட ரெண்டு மாடு இருக்கு."],["சேவல் காலையில் கூவுகிறது.","The rooster crows in the morning.","சேவல் காலையில கூவுது."],["காகம் கரைகிறது.","The crow is cawing.","காக்கா கத்துது."],["மீன் தண்ணீரில் நீந்துகிறது.","The fish swims in the water.|The fish is swimming in the water.","மீன் தண்ணில நீந்துது."]]},
+
+{id:"u25",ta:"கதை சொல்லுதல்",title:"Telling a story",story:"monkey",kurals:[],
+guide:{intro:"To tell a story you need three tools: the was-doing form, linking words, and the way Tamil puts a whole clause in front of a noun.",
+points:[
+{h:"Was doing: -க்கொண்டிருந்தேன்",b:"The “having done” form + கொண்டிருந்தேன்: சாப்பிட்டுக்கொண்டிருந்தேன் “I was eating”. Spoken: சாப்பிட்டுக்கிட்டு இருந்தேன்.",ex:[["நான் சாப்பிட்டுக்கொண்டிருந்தேன்.","I was eating."]]},
+{h:"Linking words",b:"அப்போது “then”, திடீரென்று “suddenly”, அதனால் “so”, ஆனால் “but”, ஏனென்றால் “because”, கடைசியில் “in the end”.",ex:[["அதனால் நான் வரவில்லை.","So I didn't come."],["ஆனால் அவன் இல்லை.","But he wasn't there."]]},
+{h:"A clause before a noun",b:"Tamil has no “that” or “which”. The verb takes its -அ form and sits right before the noun: நான் பார்த்த படம் “the film (that) I saw”, அம்மா சொன்ன கதை “the story Amma told”. You met these forms in the kurals: கற்ற “learned”, ஈன்ற “gave birth to”.",ex:[["நான் நேற்று பார்த்த படம்","the film I saw yesterday"],["அம்மா சொன்ன கதை","the story Amma told"]]}]},
+words:[["ஒரு நாள்","one day","",""],["அப்போது","then|at that time","அப்ப",""],["திடீரென்று","suddenly","திடீர்னு","⚡"],["கடைசியில்","in the end|finally","கடைசில",""],["அதனால்","so|therefore","அதனால",""],["ஆனால்","but","ஆனா",""],["ஏனென்றால்","because","ஏன்னா",""],["நடந்தது","happened|it happened","நடந்துச்சு",""],["பார்த்த","(that I) saw","பாத்த",""],["சொன்ன","(that someone) told","",""],["எல்லோரும்","everyone","எல்லாரும்",""],["சிரித்தார்கள்","they laughed","சிரிச்சாங்க",""]],
+sents:[["ஒரு நாள் நான் கடைக்குப் போனேன்.","One day I went to the shop.",""],["நான் சாப்பிட்டுக்கொண்டிருந்தேன்.","I was eating.","நான் சாப்பிட்டுக்கிட்டு இருந்தேன்."],["அப்போது மழை பெய்தது.","Then it rained.|At that time it rained.","அப்ப மழை பெஞ்சுது."],["திடீரென்று விளக்கு அணைந்தது.","Suddenly the light went out.","திடீர்னு லைட் அணைஞ்சுது."],["நான் நேற்று பார்த்த படம் நன்றாக இருந்தது.","The film I saw yesterday was good.|The movie I saw yesterday was good.","நான் நேத்து பாத்த படம் நல்லா இருந்துச்சு."],["அம்மா சொன்ன கதை எனக்குப் பிடிக்கும்.","I like the story Amma told.",""],["எனக்குக் காய்ச்சல், அதனால் நான் வரவில்லை.","I had a fever, so I didn't come.","எனக்குக் காய்ச்சல், அதனால நான் வரல."],["நான் வந்தேன், ஆனால் அவன் இல்லை.","I came, but he wasn't there.","நான் வந்தேன், ஆனா அவன் இல்ல."],["கடைசியில் எல்லோரும் சிரித்தார்கள்.","In the end everyone laughed.","கடைசில எல்லாரும் சிரிச்சாங்க."],["என்ன நடந்தது?","What happened?","என்ன ஆச்சு?"]]},
+
+{id:"u26",ta:"மரியாதை",title:"Polite Tamil",kurals:[],
+guide:{intro:"Politeness in Tamil comes from the forms you choose more than from extra words. Use -ங்கள் verbs and நீங்கள் with anyone older or unfamiliar, and call people by kinship words.",
+points:[
+{h:"Polite verbs",b:"உட்கார் → உட்காருங்கள், வா → வாருங்கள், சொல் → சொல்லுங்கள். Spoken: உட்காருங்க, வாங்க, சொல்லுங்க. தயவுசெய்து “please” is formal; the -ங்கள் ending already does the work.",ex:[["தயவுசெய்து உட்காருங்கள்.","Please sit down."]]},
+{h:"Kinship words for strangers",b:"Tamil speakers address strangers as family: அண்ணா (older brother), அக்கா (older sister), அம்மா (for older women), ஐயா (sir), தம்பி (a younger man).",ex:[["அண்ணா, இந்தப் பேருந்து எங்கே போகும்?","Anna, where does this bus go?"]]},
+{h:"“Have you eaten?”",b:"சாப்பிட்டீர்களா? is an everyday greeting that shows care, much as “how are you?” does in English.",ex:[["சாப்பிட்டீர்களா?","Have you eaten?"]]},
+{h:"May I? -லாமா",b:"-லாம் “may” with the question -ஆ asks permission: கேட்கலாமா? “may I ask?”",ex:[["உங்களிடம் ஒன்று கேட்கலாமா?","May I ask you something?"]]}]},
+words:[["தயவுசெய்து","please","",""],["பரவாயில்லை","it's okay|never mind","பரவாயில்ல",""],["மன்னியுங்கள்","forgive me|excuse me (polite)","மன்னிச்சுக்கோங்க",""],["சாப்பிட்டீர்களா","have you eaten?","சாப்பிட்டீங்களா",""],["ஐயா","sir","",""],["அண்ணா","Anna (calling an older man)","",""],["உதவுங்கள்","please help","ஹெல்ப் பண்ணுங்க",""],["நல்வரவு","welcome","",""],["கேட்கலாமா","may I ask?","கேக்கலாமா",""],["மரியாதை","respect|courtesy","",""]],
+sents:[["தயவுசெய்து உட்காருங்கள்.","Please sit down.|Please sit.","தயவுசெய்து உட்காருங்க."],["சாப்பிட்டீர்களா?","Have you eaten?","சாப்பிட்டீங்களா?"],["ஆம், சாப்பிட்டேன். நீங்கள்?","Yes, I have eaten. And you?|Yes, I ate. And you?","ஆமா, சாப்பிட்டேன். நீங்க?"],["அண்ணா, இந்தப் பேருந்து எங்கே போகும்?","Anna, where does this bus go?","அண்ணா, இந்த பஸ் எங்க போகும்?"],["ஐயா, உங்கள் உதவிக்கு நன்றி.","Sir, thank you for your help.","ஐயா, உங்க உதவிக்கு நன்றி."],["மன்னியுங்கள், நான் தாமதமாக வந்தேன்.","Forgive me, I came late.|Sorry, I came late.","மன்னிச்சுக்கோங்க, நான் லேட்டா வந்தேன்."],["பரவாயில்லை, உள்ளே வாருங்கள்.","It's okay, please come in.|Never mind, come in.","பரவாயில்ல, உள்ள வாங்க."],["கொஞ்சம் உதவுங்கள்.","Please help a little.|Please help me.","கொஞ்சம் ஹெல்ப் பண்ணுங்க."],["உங்களிடம் ஒன்று கேட்கலாமா?","May I ask you something?","உங்ககிட்ட ஒண்ணு கேக்கலாமா?"],["நல்வரவு!","Welcome!",""]]}
 ];
 
 /* Stories: short dialogues. A line is [speaker, written Tamil, English, spoken form]; {q,o,a} is a question (a = index of the right option). */
@@ -1520,7 +1582,38 @@ lines:[
 ["M","ஏன், பாட்டி?","Why, Paati?",""],
 ["P","சூரியனும் மழையும் இல்லாமல் அரிசி இல்லை, கரும்பு இல்லை.","Without the sun and the rain there is no rice and no sugarcane.","சூரியனும் மழையும் இல்லாம அரிசி இல்ல, கரும்பு இல்ல."],
 ["M","நீரின்று அமையாது உலகு!","Without water, the world cannot go on!",""],
-{q:"Why do they thank the sun first?",o:["Sun and rain give rice and sugarcane","It is a wedding custom","The sun is very hot"],a:0}]}
+{q:"Why do they thank the sun first?",o:["Sun and rain give rice and sugarcane","It is a wedding custom","The sun is very hot"],a:0}]},
+{id:"plans",unit:"u21",ta:"திட்டம்",title:"Making plans",blurb:"Raja wants to see a film. Kavitha has an exam.",
+cast:{R:["ராஜா","Raja"],K:["கவிதா","Kavitha"]},
+lines:[
+["R","கவிதா, நாளை படத்துக்குப் போகலாமா?","Kavitha, shall we go to a film tomorrow?","கவிதா, நாளைக்குப் படத்துக்குப் போலாமா?"],
+["K","நாளை என்னால் வர முடியாது.","I can't come tomorrow.","நாளைக்கு என்னால வர முடியாது."],
+["R","ஏன்?","Why?",""],
+["K","எனக்குத் தேர்வு இருக்கிறது. நான் படிக்க வேண்டும்.","I have an exam. I have to study.","எனக்குப் பரீட்சை இருக்கு. நான் படிக்கணும்."],
+{q:"Why can't Kavitha come tomorrow?",o:["She has to study for an exam","She is unwell","She has no money"],a:0},
+["R","சரி. ஞாயிற்றுக்கிழமை வர முடியுமா?","Okay. Can you come on Sunday?","சரி. ஞாயித்துக்கிழமை வர முடியுமா?"],
+["K","முடியும்! ஆனால் மாலையில் மட்டும்.","Yes, I can! But only in the evening.","முடியும்! ஆனா சாயங்காலம் மட்டும்."],
+["R","ஆறு மணிக் காட்சிக்குப் போகலாம்.","We can go to the six o'clock show.","ஆறு மணி ஷோவுக்குப் போலாம்."],
+{q:"When will they go to the film?",o:["Sunday evening","Tomorrow morning","Saturday night"],a:0},
+["K","நான் சீக்கிரம் வந்தால், முதலில் காபி குடிப்போம்.","If I come early, let's have coffee first.","நான் சீக்கிரம் வந்தா, முதல்ல காபி குடிப்போம்."],
+["R","நல்ல யோசனை!","Good idea!",""],
+{q:"What will they do if Kavitha comes early?",o:["Have coffee first","Go shopping","Study together"],a:0}]},
+
+{id:"monkey",unit:"u25",ta:"தாத்தாவின் கதை",title:"Thaatha's story",blurb:"Grandpa remembers the day a monkey met him on the way to the temple.",
+cast:{M:["மீனா","Meena"],T:["தாத்தா","Thaatha"]},
+lines:[
+["M","தாத்தா, ஒரு கதை சொல்லுங்கள்!","Thaatha, tell me a story!","தாத்தா, ஒரு கதை சொல்லுங்க!"],
+["T","சரி. ஒரு நாள் நான் கோயிலுக்குப் போய்க்கொண்டிருந்தேன்.","Okay. One day I was walking to the temple.","சரி. ஒரு நாள் நான் கோயிலுக்குப் போயிட்டு இருந்தேன்."],
+["T","என் கையில் ஒரு வாழைப்பழம் இருந்தது.","I had a banana in my hand.","என் கையில ஒரு வாழைப்பழம் இருந்துச்சு."],
+{q:"Where was Thaatha going?",o:["To the temple","To the market","To school"],a:0},
+["T","திடீரென்று ஒரு குரங்கு மரத்திலிருந்து குதித்தது!","Suddenly a monkey jumped down from a tree!","திடீர்னு ஒரு குரங்கு மரத்துலேருந்து குதிச்சுது!"],
+["M","அய்யோ! அப்புறம் என்ன நடந்தது?","Oh no! Then what happened?","அய்யோ! அப்புறம் என்ன ஆச்சு?"],
+["T","அது என் வாழைப்பழத்தைப் பிடுங்கிக்கொண்டு ஓடியது.","It grabbed my banana and ran off.","அது என் வாழைப்பழத்தப் புடுங்கிட்டு ஓடிருச்சு."],
+{q:"What did the monkey take?",o:["The banana","His glasses","His bag"],a:0},
+["M","நீங்கள் கோபப்பட்டீர்களா?","Were you angry?","நீங்க கோபப்பட்டீங்களா?"],
+["T","இல்லை, சிரித்தேன். குரங்குக்கும் பசிக்கும் அல்லவா?","No, I laughed. Monkeys get hungry too, don't they?","இல்ல, சிரிச்சேன். குரங்குக்கும் பசிக்கும்ல?"],
+["M","நீங்கள் சொன்ன கதை நன்றாக இருந்தது!","That was a good story!","நீங்க சொன்ன கதை நல்லா இருந்துச்சு!"],
+{q:"How did Thaatha react?",o:["He laughed","He was angry","He chased the monkey"],a:0}]}
 ];
 
 /* ───────────── helpers ───────────── */
@@ -1785,7 +1878,18 @@ const HINTS={
 "வருவீர்கள்":"you will come (polite)","வருவோம்":"we will come","வலிக்கிறது":"hurts, aches","வள்ளுவர்":"Valluvar, the poet of the Kural","வாங்கினார்":"bought (respectful)","வாங்குகிறேன்":"I am buying",
 "வாசலில்":"at the doorway","வானத்தில்":"in the sky","வாரத்தில்":"in a week","விடுதியில்":"in a hotel","விடுவோம்":"we will float (them), we will let go","விளக்கை":"the light (as the object)",
 "விளையாடலாமா":"can (we) play?","விளையாடுகிறார்கள்":"they are playing","வீசுகிறது":"is blowing","வீட்டுக்கு":"to home, to the house","வீட்டுக்குப்":"to home, to the house","வெங்காயமும்":"onions too",
-"வெடிக்கிறார்கள்":"they are bursting (crackers)","வெளியே":"outside","வெள்ளிக்கிழமை":"Friday","வேண்டுமா":"do (you) want?","வேலையை":"the work (as the object)"
+"வெடிக்கிறார்கள்":"they are bursting (crackers)","வெளியே":"outside","வெள்ளிக்கிழமை":"Friday","வேண்டுமா":"do (you) want?","வேலையை":"the work (as the object)",
+"அணைந்தது":"went out (a light)","அது":"it, that","அதை":"that (as the object)","அப்புறம்":"then, after that","அய்யோ":"oh no!","அல்லவா":"isn't it? don't they?",
+"அவளுக்குப்":"to her","இதுதான்":"this is the one, this very one","இருந்தேன்":"I was, I lived","உங்களிடம்":"with you, from you (polite)","உதவிக்கு":"for (your) help","ஊரில்":"in the town",
+"எனக்குச்":"to me","என்னை":"me (as the object)","ஏறுகிறது":"is climbing (it)","ஓடியது":"ran (it)","ஓட்டத்":"to drive","கடைக்குப்":"to the shop","கரைகிறது":"is cawing (a crow)",
+"கவலைப்படக்":"to worry","கவிதா":"Kavitha (a name)","காட்சிக்குப்":"to the show","குடிக்கிறது":"is drinking (it)","குடிப்போம்":"we will drink, let's drink","குதித்தது":"jumped (it)",
+"குரங்குக்கும்":"to monkeys too","குரைக்கிறது":"is barking","கூவுகிறது":"crows (a rooster)","கையில்":"in (my) hand","கோபப்பட்டீர்களா":"were you angry? (polite)",
+"சாப்பிட்டுக்கொண்டிருந்தேன்":"I was eating","சிரித்தேன்":"I laughed","சென்னை":"Chennai","சொல்வார்":"will tell (respectful)","தாத்தாவிடம்":"with Grandpa (Grandpa has)","தாமதமாக":"late",
+"தேசியப்":"national (before a noun)","நம்":"our (including you)","நாள்":"day","நீந்தத்":"to swim","நீந்துகிறது":"is swimming (it)","பசிக்கும்":"gets hungry","பசித்தால்":"if (you) are hungry",
+"படத்துக்குப்":"to the film","பாடத்":"to sing","பாடுகிறாள்":"she sings","பாம்பைப்":"a snake (as the object)","பார்க்க":"to watch, to see","பார்த்தால்":"if (I) see, when (I) see",
+"பிடுங்கிக்கொண்டு":"snatching, having grabbed","புகைபிடிக்கக்":"to smoke","பெய்தது":"rained (rain poured)","பேருந்தை":"the bus (as the object)","போகலாமா":"shall (we) go?","போகும்":"will go, goes",
+"போய்க்கொண்டிருந்தேன்":"I was going","மட்டும்":"only","மணிக்":"o'clock (before a noun)","மதுரையில்":"in Madurai","மதுரையை":"Madurai (as the object)","மரத்திலிருந்து":"from the tree",
+"மாடுகள்":"cows","மிகப்":"very, most","யோசனை":"idea","வாழைப்பழத்தை":"the banana (as the object)","வாழைப்பழத்தைப்":"the banana (as the object)","விடப்":"than","வேகமாகப்":"fast, quickly"
 };
 // every word gets a hint: vocabulary first, then kural words, then the lexicon above
 const HINT_OF={};
@@ -2742,7 +2846,8 @@ const SECTIONS=[
  {n:1,ta:'எழுத்து',title:'Read Tamil',blurb:'The script, its sounds, and reading whole words aloud.',units:SCRIPT_UNITS},
  {n:2,ta:'அடிப்படை',title:'Everyday basics',blurb:'Greetings, family, food, numbers, home, describing things and time.',units:UNITS.slice(0,7)},
  {n:3,ta:'அன்றாடம்',title:'Daily life',blurb:'Routines, directions, shopping, health, weather, and talking about the past and the future.',units:UNITS.slice(7,14)},
- {n:4,ta:'உரையாடல்',title:'Conversation',blurb:'Questions, feelings, travel, school and work, festivals, and how Tamil is really spoken.',units:UNITS.slice(14)}
+ {n:4,ta:'உரையாடல்',title:'Conversation',blurb:'Questions, feelings, travel, school and work, festivals, and how Tamil is really spoken.',units:UNITS.slice(14,20)},
+ {n:5,ta:'மேலும்',title:'Going further',blurb:'Can and must, if and when, comparing, animals, telling a story, and polite Tamil.',units:UNITS.slice(20)}
 ];
 const STORY_BY={};STORIES.forEach(s=>STORY_BY[s.id]=s);
 const NODES=[],NBY={},KURAL_UNIT={};
@@ -2836,12 +2941,12 @@ function startKuralPractice(L){
 function startPlacement(){
   closeSheet();
   const stages=[shuffle(BASICS.slice(0,4).flatMap(B=>B.items())).slice(0,5).map(exScript),
-    ...[1,2,3].map(si=>shuffle(SENTS.filter(x=>SECTIONS[si].units.some(u=>u.id===x.unit))).slice(0,5).map(x=>pick([exBuildEn,exBuildTa,exFill])(x)))];
+    ...[1,2,3,4].map(si=>shuffle(SENTS.filter(x=>SECTIONS[si].units.some(u=>u.id===x.unit))).slice(0,5).map(x=>pick([exBuildEn,exBuildTa,exFill])(x)))];
   const ex=stages.flatMap((a,i)=>a.map(e=>Object.assign(e,{stage:i})));
   startSession({kind:'placement',placement:true,stages:[],ex,hearts:3,xp:10,endTa:'உங்கள் நிலை',onDone:R=>{
-    let lv=0;while(lv<4){const g=R.stages[lv];if(!g||g.seen<5||g.bad>1)break;lv++}
+    let lv=0;while(lv<5){const g=R.stages[lv];if(!g||g.seen<5||g.bad>1)break;lv++}
     SECTIONS.slice(0,lv).forEach(S_=>S_.units.forEach(u=>u.nodes.forEach(n=>{if(n.type==='lesson'||n.type==='review'||n.type==='teach')markNode(n.id,true,{best:bestOf(n.id)})})));
-    R.endTitle=lv>=4?'You placed out of every section':lv?`You start in Section ${lv+1}`:'Start from Section 1';
+    R.endTitle=lv>=5?'You placed out of every section':lv?`You start in Section ${lv+1}`:'Start from Section 1';
   }});
 }
 function showWelcome(){
@@ -2955,6 +3060,7 @@ function unitHTML(u,cur){
 function renderLearn(){
   const cur=currentNode();
   let h=todayCard(cur);
+  h+=kuralOfDay();
   if(lessonsDone()<3)h+=`<p class="place-note muted small">Already know some Tamil? <button type="button" class="linkbtn" data-act="place">Find your level</button> and skip ahead.</p>`;
   SECTIONS.forEach((S_,si)=>{
     const tot=S_.units.reduce((a,u)=>a+u.nodes.length,0),dn=S_.units.reduce((a,u)=>a+u.nodes.filter(n=>nodeDone(n.id)).length,0);
@@ -2963,6 +3069,13 @@ function renderLearn(){
       ${S_.units.map(u=>unitHTML(u,cur)).join('')}</section>`;
   });
   app.innerHTML=h;
+}
+// one kural a day, the same all day, cycling through the twenty in the course
+function kuralOfDay(){
+  const d=new Date(),n=Math.floor(new Date(d.getFullYear(),d.getMonth(),d.getDate())/DAY),L=LESSONS[((n%LESSONS.length)+LESSONS.length)%LESSONS.length];
+  return `<section class="kotd" aria-label="Kural of the day"><div class="kotd-h"><p class="eyebrow">${ta('இன்றைய குறள்')} · Kural of the day</p><span class="kotd-n" lang="ta">${taNum(L.n)}</span></div>
+    <p class="kotd-k" lang="ta">${L.lines.map(l=>esc(clean(l.join(' ')))).join('<br>')}</p>${prefs.tr==='off'?'':`<p class="tr small">${esc(tr(L.lines.map(l=>l.join(' ')).join(' / ')))}</p>`}
+    <p class="kotd-en">${esc(L.en)}</p><div class="actions"><a class="btn small" href="#k${L.n}">${isDone(L.n)?'Read it again':'Learn this kural'}</a><button type="button" class="btn small ghost spk" data-say="${esc(L.cirs.join(' '))}">${ICON.spk} Listen</button></div></section>`;
 }
 function scrollToCurrent(){
   const el=$('.pnode.cur');if(!el||el===$('.pnode'))return;

@@ -393,3 +393,9 @@ body.no-speech .aud,body.no-speech .aud-i{display:none}
 .due{font:700 .7rem var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--turmeric)}
 .wl-g h2{font-size:1.1rem}
 @media (max-width:560px){.wl{grid-template-columns:minmax(0,1fr) auto auto;}.wl-en{grid-column:1/-1;grid-row:2}.wl .meter{grid-column:2;grid-row:1}.wl .due{display:none}.wl .icon{grid-column:3;grid-row:1}.goal-pick{grid-template-columns:minmax(0,1fr)}}
+
+.kotd{margin-top:14px;padding:16px 18px;border:1px solid var(--leaf-edge);border-radius:18px;background:var(--leaf)}
+.kotd-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.kotd-n{font:600 1rem var(--f-kural);color:var(--turmeric)}
+.kotd-k{font:600 clamp(1.05rem,3.6vw,1.3rem)/1.6 var(--f-kural);margin:8px 0 2px}
+.kotd-en{margin:8px 0 10px;max-width:62ch}

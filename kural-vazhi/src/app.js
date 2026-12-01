@@ -10,7 +10,8 @@ const SECTIONS=[
  {n:1,ta:'எழுத்து',title:'Read Tamil',blurb:'The script, its sounds, and reading whole words aloud.',units:SCRIPT_UNITS},
  {n:2,ta:'அடிப்படை',title:'Everyday basics',blurb:'Greetings, family, food, numbers, home, describing things and time.',units:UNITS.slice(0,7)},
  {n:3,ta:'அன்றாடம்',title:'Daily life',blurb:'Routines, directions, shopping, health, weather, and talking about the past and the future.',units:UNITS.slice(7,14)},
- {n:4,ta:'உரையாடல்',title:'Conversation',blurb:'Questions, feelings, travel, school and work, festivals, and how Tamil is really spoken.',units:UNITS.slice(14)}
+ {n:4,ta:'உரையாடல்',title:'Conversation',blurb:'Questions, feelings, travel, school and work, festivals, and how Tamil is really spoken.',units:UNITS.slice(14,20)},
+ {n:5,ta:'மேலும்',title:'Going further',blurb:'Can and must, if and when, comparing, animals, telling a story, and polite Tamil.',units:UNITS.slice(20)}
 ];
 const STORY_BY={};STORIES.forEach(s=>STORY_BY[s.id]=s);
 const NODES=[],NBY={},KURAL_UNIT={};
@@ -104,12 +105,12 @@ function startKuralPractice(L){
 function startPlacement(){
   closeSheet();
   const stages=[shuffle(BASICS.slice(0,4).flatMap(B=>B.items())).slice(0,5).map(exScript),
-    ...[1,2,3].map(si=>shuffle(SENTS.filter(x=>SECTIONS[si].units.some(u=>u.id===x.unit))).slice(0,5).map(x=>pick([exBuildEn,exBuildTa,exFill])(x)))];
+    ...[1,2,3,4].map(si=>shuffle(SENTS.filter(x=>SECTIONS[si].units.some(u=>u.id===x.unit))).slice(0,5).map(x=>pick([exBuildEn,exBuildTa,exFill])(x)))];
   const ex=stages.flatMap((a,i)=>a.map(e=>Object.assign(e,{stage:i})));
   startSession({kind:'placement',placement:true,stages:[],ex,hearts:3,xp:10,endTa:'உங்கள் நிலை',onDone:R=>{
-    let lv=0;while(lv<4){const g=R.stages[lv];if(!g||g.seen<5||g.bad>1)break;lv++}
+    let lv=0;while(lv<5){const g=R.stages[lv];if(!g||g.seen<5||g.bad>1)break;lv++}
     SECTIONS.slice(0,lv).forEach(S_=>S_.units.forEach(u=>u.nodes.forEach(n=>{if(n.type==='lesson'||n.type==='review'||n.type==='teach')markNode(n.id,true,{best:bestOf(n.id)})})));
-    R.endTitle=lv>=4?'You placed out of every section':lv?`You start in Section ${lv+1}`:'Start from Section 1';
+    R.endTitle=lv>=5?'You placed out of every section':lv?`You start in Section ${lv+1}`:'Start from Section 1';
   }});
 }
 function showWelcome(){
@@ -223,6 +224,7 @@ function unitHTML(u,cur){
 function renderLearn(){
   const cur=currentNode();
   let h=todayCard(cur);
+  h+=kuralOfDay();
   if(lessonsDone()<3)h+=`<p class="place-note muted small">Already know some Tamil? <button type="button" class="linkbtn" data-act="place">Find your level</button> and skip ahead.</p>`;
   SECTIONS.forEach((S_,si)=>{
     const tot=S_.units.reduce((a,u)=>a+u.nodes.length,0),dn=S_.units.reduce((a,u)=>a+u.nodes.filter(n=>nodeDone(n.id)).length,0);
@@ -231,6 +233,13 @@ function renderLearn(){
       ${S_.units.map(u=>unitHTML(u,cur)).join('')}</section>`;
   });
   app.innerHTML=h;
+}
+// one kural a day, the same all day, cycling through the twenty in the course
+function kuralOfDay(){
+  const d=new Date(),n=Math.floor(new Date(d.getFullYear(),d.getMonth(),d.getDate())/DAY),L=LESSONS[((n%LESSONS.length)+LESSONS.length)%LESSONS.length];
+  return `<section class="kotd" aria-label="Kural of the day"><div class="kotd-h"><p class="eyebrow">${ta('இன்றைய குறள்')} · Kural of the day</p><span class="kotd-n" lang="ta">${taNum(L.n)}</span></div>
+    <p class="kotd-k" lang="ta">${L.lines.map(l=>esc(clean(l.join(' ')))).join('<br>')}</p>${prefs.tr==='off'?'':`<p class="tr small">${esc(tr(L.lines.map(l=>l.join(' ')).join(' / ')))}</p>`}
+    <p class="kotd-en">${esc(L.en)}</p><div class="actions"><a class="btn small" href="#k${L.n}">${isDone(L.n)?'Read it again':'Learn this kural'}</a><button type="button" class="btn small ghost spk" data-say="${esc(L.cirs.join(' '))}">${ICON.spk} Listen</button></div></section>`;
 }
 function scrollToCurrent(){
   const el=$('.pnode.cur');if(!el||el===$('.pnode'))return;

@@ -43,7 +43,18 @@ const HINTS={
 "வருவீர்கள்":"you will come (polite)","வருவோம்":"we will come","வலிக்கிறது":"hurts, aches","வள்ளுவர்":"Valluvar, the poet of the Kural","வாங்கினார்":"bought (respectful)","வாங்குகிறேன்":"I am buying",
 "வாசலில்":"at the doorway","வானத்தில்":"in the sky","வாரத்தில்":"in a week","விடுதியில்":"in a hotel","விடுவோம்":"we will float (them), we will let go","விளக்கை":"the light (as the object)",
 "விளையாடலாமா":"can (we) play?","விளையாடுகிறார்கள்":"they are playing","வீசுகிறது":"is blowing","வீட்டுக்கு":"to home, to the house","வீட்டுக்குப்":"to home, to the house","வெங்காயமும்":"onions too",
-"வெடிக்கிறார்கள்":"they are bursting (crackers)","வெளியே":"outside","வெள்ளிக்கிழமை":"Friday","வேண்டுமா":"do (you) want?","வேலையை":"the work (as the object)"
+"வெடிக்கிறார்கள்":"they are bursting (crackers)","வெளியே":"outside","வெள்ளிக்கிழமை":"Friday","வேண்டுமா":"do (you) want?","வேலையை":"the work (as the object)",
+"அணைந்தது":"went out (a light)","அது":"it, that","அதை":"that (as the object)","அப்புறம்":"then, after that","அய்யோ":"oh no!","அல்லவா":"isn't it? don't they?",
+"அவளுக்குப்":"to her","இதுதான்":"this is the one, this very one","இருந்தேன்":"I was, I lived","உங்களிடம்":"with you, from you (polite)","உதவிக்கு":"for (your) help","ஊரில்":"in the town",
+"எனக்குச்":"to me","என்னை":"me (as the object)","ஏறுகிறது":"is climbing (it)","ஓடியது":"ran (it)","ஓட்டத்":"to drive","கடைக்குப்":"to the shop","கரைகிறது":"is cawing (a crow)",
+"கவலைப்படக்":"to worry","கவிதா":"Kavitha (a name)","காட்சிக்குப்":"to the show","குடிக்கிறது":"is drinking (it)","குடிப்போம்":"we will drink, let's drink","குதித்தது":"jumped (it)",
+"குரங்குக்கும்":"to monkeys too","குரைக்கிறது":"is barking","கூவுகிறது":"crows (a rooster)","கையில்":"in (my) hand","கோபப்பட்டீர்களா":"were you angry? (polite)",
+"சாப்பிட்டுக்கொண்டிருந்தேன்":"I was eating","சிரித்தேன்":"I laughed","சென்னை":"Chennai","சொல்வார்":"will tell (respectful)","தாத்தாவிடம்":"with Grandpa (Grandpa has)","தாமதமாக":"late",
+"தேசியப்":"national (before a noun)","நம்":"our (including you)","நாள்":"day","நீந்தத்":"to swim","நீந்துகிறது":"is swimming (it)","பசிக்கும்":"gets hungry","பசித்தால்":"if (you) are hungry",
+"படத்துக்குப்":"to the film","பாடத்":"to sing","பாடுகிறாள்":"she sings","பாம்பைப்":"a snake (as the object)","பார்க்க":"to watch, to see","பார்த்தால்":"if (I) see, when (I) see",
+"பிடுங்கிக்கொண்டு":"snatching, having grabbed","புகைபிடிக்கக்":"to smoke","பெய்தது":"rained (rain poured)","பேருந்தை":"the bus (as the object)","போகலாமா":"shall (we) go?","போகும்":"will go, goes",
+"போய்க்கொண்டிருந்தேன்":"I was going","மட்டும்":"only","மணிக்":"o'clock (before a noun)","மதுரையில்":"in Madurai","மதுரையை":"Madurai (as the object)","மரத்திலிருந்து":"from the tree",
+"மாடுகள்":"cows","மிகப்":"very, most","யோசனை":"idea","வாழைப்பழத்தை":"the banana (as the object)","வாழைப்பழத்தைப்":"the banana (as the object)","விடப்":"than","வேகமாகப்":"fast, quickly"
 };
 // every word gets a hint: vocabulary first, then kural words, then the lexicon above
 const HINT_OF={};

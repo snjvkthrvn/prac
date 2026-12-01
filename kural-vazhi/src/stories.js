@@ -101,5 +101,36 @@ lines:[
 ["M","ஏன், பாட்டி?","Why, Paati?",""],
 ["P","சூரியனும் மழையும் இல்லாமல் அரிசி இல்லை, கரும்பு இல்லை.","Without the sun and the rain there is no rice and no sugarcane.","சூரியனும் மழையும் இல்லாம அரிசி இல்ல, கரும்பு இல்ல."],
 ["M","நீரின்று அமையாது உலகு!","Without water, the world cannot go on!",""],
-{q:"Why do they thank the sun first?",o:["Sun and rain give rice and sugarcane","It is a wedding custom","The sun is very hot"],a:0}]}
+{q:"Why do they thank the sun first?",o:["Sun and rain give rice and sugarcane","It is a wedding custom","The sun is very hot"],a:0}]},
+{id:"plans",unit:"u21",ta:"திட்டம்",title:"Making plans",blurb:"Raja wants to see a film. Kavitha has an exam.",
+cast:{R:["ராஜா","Raja"],K:["கவிதா","Kavitha"]},
+lines:[
+["R","கவிதா, நாளை படத்துக்குப் போகலாமா?","Kavitha, shall we go to a film tomorrow?","கவிதா, நாளைக்குப் படத்துக்குப் போலாமா?"],
+["K","நாளை என்னால் வர முடியாது.","I can't come tomorrow.","நாளைக்கு என்னால வர முடியாது."],
+["R","ஏன்?","Why?",""],
+["K","எனக்குத் தேர்வு இருக்கிறது. நான் படிக்க வேண்டும்.","I have an exam. I have to study.","எனக்குப் பரீட்சை இருக்கு. நான் படிக்கணும்."],
+{q:"Why can't Kavitha come tomorrow?",o:["She has to study for an exam","She is unwell","She has no money"],a:0},
+["R","சரி. ஞாயிற்றுக்கிழமை வர முடியுமா?","Okay. Can you come on Sunday?","சரி. ஞாயித்துக்கிழமை வர முடியுமா?"],
+["K","முடியும்! ஆனால் மாலையில் மட்டும்.","Yes, I can! But only in the evening.","முடியும்! ஆனா சாயங்காலம் மட்டும்."],
+["R","ஆறு மணிக் காட்சிக்குப் போகலாம்.","We can go to the six o'clock show.","ஆறு மணி ஷோவுக்குப் போலாம்."],
+{q:"When will they go to the film?",o:["Sunday evening","Tomorrow morning","Saturday night"],a:0},
+["K","நான் சீக்கிரம் வந்தால், முதலில் காபி குடிப்போம்.","If I come early, let's have coffee first.","நான் சீக்கிரம் வந்தா, முதல்ல காபி குடிப்போம்."],
+["R","நல்ல யோசனை!","Good idea!",""],
+{q:"What will they do if Kavitha comes early?",o:["Have coffee first","Go shopping","Study together"],a:0}]},
+
+{id:"monkey",unit:"u25",ta:"தாத்தாவின் கதை",title:"Thaatha's story",blurb:"Grandpa remembers the day a monkey met him on the way to the temple.",
+cast:{M:["மீனா","Meena"],T:["தாத்தா","Thaatha"]},
+lines:[
+["M","தாத்தா, ஒரு கதை சொல்லுங்கள்!","Thaatha, tell me a story!","தாத்தா, ஒரு கதை சொல்லுங்க!"],
+["T","சரி. ஒரு நாள் நான் கோயிலுக்குப் போய்க்கொண்டிருந்தேன்.","Okay. One day I was walking to the temple.","சரி. ஒரு நாள் நான் கோயிலுக்குப் போயிட்டு இருந்தேன்."],
+["T","என் கையில் ஒரு வாழைப்பழம் இருந்தது.","I had a banana in my hand.","என் கையில ஒரு வாழைப்பழம் இருந்துச்சு."],
+{q:"Where was Thaatha going?",o:["To the temple","To the market","To school"],a:0},
+["T","திடீரென்று ஒரு குரங்கு மரத்திலிருந்து குதித்தது!","Suddenly a monkey jumped down from a tree!","திடீர்னு ஒரு குரங்கு மரத்துலேருந்து குதிச்சுது!"],
+["M","அய்யோ! அப்புறம் என்ன நடந்தது?","Oh no! Then what happened?","அய்யோ! அப்புறம் என்ன ஆச்சு?"],
+["T","அது என் வாழைப்பழத்தைப் பிடுங்கிக்கொண்டு ஓடியது.","It grabbed my banana and ran off.","அது என் வாழைப்பழத்தப் புடுங்கிட்டு ஓடிருச்சு."],
+{q:"What did the monkey take?",o:["The banana","His glasses","His bag"],a:0},
+["M","நீங்கள் கோபப்பட்டீர்களா?","Were you angry?","நீங்க கோபப்பட்டீங்களா?"],
+["T","இல்லை, சிரித்தேன். குரங்குக்கும் பசிக்கும் அல்லவா?","No, I laughed. Monkeys get hungry too, don't they?","இல்ல, சிரிச்சேன். குரங்குக்கும் பசிக்கும்ல?"],
+["M","நீங்கள் சொன்ன கதை நன்றாக இருந்தது!","That was a good story!","நீங்க சொன்ன கதை நல்லா இருந்துச்சு!"],
+{q:"How did Thaatha react?",o:["He laughed","He was angry","He chased the monkey"],a:0}]}
 ];
