@@ -3,16 +3,32 @@ practice for learning
 
 ## Kural Vazhi (குறள் வழி)
 
-`kural-vazhi/index.html` is a self-contained page for relearning Tamil through the Thirukkural.
-Open it in a browser; it needs no build step.
+A Tamil course in one page: from the script to everyday conversation, with the Thirukkural woven through it.
 
-- a Basics unit of seven lessons (vowels, consonants, vowel signs, reading words, verbs,
-  case endings, sandhi), each ending in a drill, plus a mixed review that repeats weak spots
-- 20 kurals in five units, each taken apart word by word, with today's Tamil equivalents
-- one grammar point per lesson (sandhi, the -க command, அன்று/அல்ல/இல்லை, ஃ, and more)
-- a reading guide in two styles: spoken (agara mudhala…) and precise ISO 15919 (akara mutala…)
-- a letters page: vowels, the three consonant families, all 216 combinations, tricky sounds, numerals
-- flashcards with spaced review and a quiz drawn from the kurals you've learned
+- **Path**: 4 sections, 24 units, 141 steps. Script units (vowels, consonants, vowel signs, reading),
+  then 20 everyday units (greetings, family, food, numbers, home, time, routine, places, shopping,
+  health, nature, past, future, questions, feelings, travel, school, festivals, spoken Tamil).
+  Each unit has lessons, a guidebook, a review, and the kurals that fit its theme.
+- **Lessons**: new-word cards, picture choice, meaning both ways, listening, match the pairs,
+  sentence building from tiles (English, Tamil, spoken Tamil, by ear, kural lines), fill the blank,
+  typed answers. Mistakes come back at the end of a lesson. Test out of any unit with three hearts.
+- **Practice**: mixed review, mistakes, spaced word review, listening, script, grammar, kural quiz, flashcards.
+- **Stories**: six short dialogues with comprehension questions.
+- **Progress**: XP, daily goal, streak, achievements, weekly chart. Stored in localStorage;
+  synced to your Claude account when opened as an artifact.
 
-Progress is kept in the browser's localStorage. When opened as a claude.ai artifact it also
-syncs progress to your account, can read kurals aloud, and has an "Ask Claude" box per lesson.
+### Working on it
+
+The page is built from `kural-vazhi/src/`. Edit those files, then run `python3 kural-vazhi/build.py`
+to regenerate `kural-vazhi/index.html` (a single self-contained file).
+
+| File | Holds |
+|---|---|
+| `src/units.js` | the 20 everyday units: words, sentences, spoken forms, guidebooks |
+| `src/kurals.js` | the 20 Thirukkural lessons |
+| `src/stories.js` | the stories |
+| `src/script.js` | script and grammar guides and their drill questions |
+| `src/core.js` | progress, sync, XP, streaks, achievements, audio |
+| `src/player.js` | the lesson player and every exercise type |
+| `src/app.js` | course map, pages, routing |
+| `src/style.css`, `src/app.css` | styles |
