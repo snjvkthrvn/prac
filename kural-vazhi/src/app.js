@@ -51,6 +51,7 @@ function unitLessonEx(u,lv){
   const ws=unitWords(u),ss=unitSents(u),ex=[],intro=new Set();
   const teach=w=>{if(!state.words[w.sid]&&!intro.has(w.sid)){intro.add(w.sid);ex.push(exIntro(w))}};
   const A=chunk(ws,3,0),B=chunk(ws,3,1),C=chunk(ws,3,2),S1=chunk(ss,3,0),S2=chunk(ss,3,1),S3=chunk(ss,3,2);
+  if(!nodeDone(u.id+'-L'+lv)&&u.guide.points[lv-1])ex.push({t:'tip',p:u.guide.points[lv-1],unit:u.title});
   if(lv===1){A.forEach(w=>{teach(w);ex.push(wordEx(w,true))});ex.push(exMatch(A));shuffle(A).slice(0,4).forEach(w=>ex.push(wordEx(w)))}
   else if(lv===2){B.forEach(w=>{teach(w);ex.push(wordEx(w,true))});ex.push(exMatch([...B,...shuffle(A).slice(0,2)]));S1.forEach(s=>ex.push(exBuildEn(s)));shuffle(B).slice(0,2).forEach(w=>ex.push(wordEx(w)))}
   else if(lv===3){C.forEach(w=>{teach(w);ex.push(wordEx(w,true))});ex.push(exMatch([...C,...shuffle([...A,...B]).slice(0,2)]));S2.forEach(s=>ex.push(sentEx(s)));shuffle(C).slice(0,2).forEach(w=>ex.push(wordEx(w)))}
@@ -97,6 +98,28 @@ function startDrill(B){
 }
 function startKuralPractice(L){
   startSession({kind:'kural',node:'k'+L.n,ex:kuralExercises(L),xp:15,endTitle:'Kural learned!',endTa:'குறள் கற்றேன்',onDone:()=>{markNode('k'+L.n,true);addKuralWords(L)}});
+}
+// placement: four stages of five questions (script, then one stage per later section), three hearts.
+// Every stage passed with at most one mistake marks that whole section done.
+function startPlacement(){
+  closeSheet();
+  const stages=[shuffle(BASICS.slice(0,4).flatMap(B=>B.items())).slice(0,5).map(exScript),
+    ...[1,2,3].map(si=>shuffle(SENTS.filter(x=>SECTIONS[si].units.some(u=>u.id===x.unit))).slice(0,5).map(x=>pick([exBuildEn,exBuildTa,exFill])(x)))];
+  const ex=stages.flatMap((a,i)=>a.map(e=>Object.assign(e,{stage:i})));
+  startSession({kind:'placement',placement:true,stages:[],ex,hearts:3,xp:10,endTa:'உங்கள் நிலை',onDone:R=>{
+    let lv=0;while(lv<4){const g=R.stages[lv];if(!g||g.seen<5||g.bad>1)break;lv++}
+    SECTIONS.slice(0,lv).forEach(S_=>S_.units.forEach(u=>u.nodes.forEach(n=>{if(n.type==='lesson'||n.type==='review'||n.type==='teach')markNode(n.id,true,{best:bestOf(n.id)})})));
+    R.endTitle=lv>=4?'You placed out of every section':lv?`You start in Section ${lv+1}`:'Start from Section 1';
+  }});
+}
+function showWelcome(){
+  prefs.welcomed=true;savePrefs();
+  const goals=[[10,'Casual','about 5 minutes'],[20,'Regular','about 10 minutes'],[30,'Serious','about 15 minutes'],[50,'Intense','20 minutes or more']];
+  showSheet(`<p class="eyebrow"><span lang="ta">வணக்கம்!</span> Welcome</p><h2 id="shH">Let's get you started</h2>
+    <p class="muted">Pick a daily goal. You can change it any time on your profile.</p>
+    <div class="goal-pick">${goals.map(([g,l,d])=>`<button type="button" class="gp${prefs.goal===g?' on':''}" data-wgoal="${g}" aria-pressed="${prefs.goal===g}"><b>${l}</b><span>${g} XP a day, ${d}</span></button>`).join('')}</div>
+    <p class="muted" style="margin:16px 0 0">Where would you like to begin?</p>
+    <div class="actions col"><button type="button" class="btn primary big" data-welcome="start">Start from the beginning</button><button type="button" class="btn big" data-welcome="place">I know some Tamil: find my level</button></div>`);
 }
 const learnedUnits=()=>UNITS.filter(u=>u.nodes.some(n=>n.type==='lesson'&&nodeDone(n.id)));
 const dueWordIds=()=>{const now=Date.now();return Object.keys(state.words).filter(id=>state.words[id].d<=now)};
@@ -200,6 +223,7 @@ function unitHTML(u,cur){
 function renderLearn(){
   const cur=currentNode();
   let h=todayCard(cur);
+  if(lessonsDone()<3)h+=`<p class="place-note muted small">Already know some Tamil? <button type="button" class="linkbtn" data-act="place">Find your level</button> and skip ahead.</p>`;
   SECTIONS.forEach((S_,si)=>{
     const tot=S_.units.reduce((a,u)=>a+u.nodes.length,0),dn=S_.units.reduce((a,u)=>a+u.nodes.filter(n=>nodeDone(n.id)).length,0);
     h+=`<section class="psec" aria-labelledby="psec${si}"><div class="psec-head"><p class="eyebrow">Section ${S_.n} · ${ta(S_.ta)}</p><h2 id="psec${si}">${esc(S_.title)}</h2><p class="muted">${esc(S_.blurb)}</p>
@@ -270,6 +294,7 @@ function renderPractice(){
   </div>
   <section class="sec" style="margin-top:28px"><div class="pcards">${Object.keys(PRACTICE).map(card).join('')}
     <div class="pcard"><span class="pc-ic">${ICON.cards}</span><div class="pc-txt"><h3>Flashcards${fcDue().length?` <span class="badge tnum">${fcDue().length}</span>`:''}</h3><p class="muted small">Flip through your words at your own pace, with their kural or sentence for context.</p></div><a class="btn" href="#cards">Open</a></div>
+    <div class="pcard"><span class="pc-ic">${ICON.book}</span><div class="pc-txt"><h3>Word list</h3><p class="muted small">Every word you've learned, how strong it is, and when it's due. Searchable.</p></div><a class="btn" href="#words">Open</a></div>
   </div>${prefs.noListenUntil>Date.now()?`<p class="small muted" style="margin-top:12px">Listening exercises are paused. <button type="button" class="linkbtn" data-act="listen-on">Turn them back on</button></p>`:''}</section>`;
 }
 
@@ -326,6 +351,26 @@ function fcGrade(ok){
   seeWord(c.id,ok);persist();
   if(!ok&&!FC.missed.has(c.id)){FC.missed.add(c.id);FC.q.push(c)}
   FC.i++;FC.shown=false;renderCards();
+}
+
+/* ───────────── word list ───────────── */
+function renderWords(){
+  const groups=UNITS.map(u=>({u,ws:unitWords(u).filter(w=>w.sid===w.id&&state.words[w.id])})).filter(g=>g.ws.length);
+  const kws=CARD_WORDS.filter(c=>state.words[c.id]),now=Date.now();
+  const row=(id,t,en,extra)=>{const s=state.words[id];return `<div class="wl" data-q="${esc((t+' '+en+' '+spokenWord(t)).toLowerCase())}"><div class="wl-main"><span class="wl-ta" lang="ta">${esc(t)}</span>${trSpan(t)}</div><div class="wl-en">${esc(en)}${extra||''}</div><span class="meter" role="img" aria-label="Strength ${s.s} of 6">${[1,2,3,4,5,6].map(i=>`<i${i<=s.s?' class="on"':''}></i>`).join('')}</span>${s.d<=now?'<span class="due">Due</span>':'<span></span>'}${spkBtn(t)}</div>`};
+  app.innerHTML=`<nav class="crumbs"><a href="#practice">← Practice</a><span class="muted tnum">${wordsLearned()} words</span></nav>
+  <header class="l-head"><p class="eyebrow">${ta('சொற்கள்')} · Words</p><h1>Words you've learned</h1><p class="lede">Each bar fills as you get a word right over several days. Words marked Due are ready for review.</p>
+    <div class="ask-row" style="max-width:420px"><label class="sr" for="wordsQ">Search your words</label><input id="wordsQ" type="search" placeholder="Search in Tamil or English" autocomplete="off"></div></header>
+  ${!groups.length&&!kws.length?`<div class="panel"><p>Words appear here once you've met them in a lesson.</p><div class="actions"><a class="btn primary" href="#learn">Go to the path</a></div></div>`:''}
+  ${groups.map(g=>`<section class="sec wl-g"><h2>${esc(g.u.label)}</h2>${g.ws.map(w=>row(w.id,w.ta,w.alts.join(', '),w.sp?` <span class="muted">· spoken <span lang="ta">${esc(w.sp)}</span></span>`:'')).join('')}</section>`).join('')}
+  ${kws.length?`<section class="sec wl-g"><h2>From the kurals</h2>${kws.map(c=>row(c.id,c.t,c.gs.join('; '),` <span class="muted">· Kural ${c.L.n}</span>`)).join('')}</section>`:''}
+  <p class="muted" id="wordsNone" hidden>No words match that search.</p>`;
+}
+function filterWords(q){
+  q=q.trim().toLowerCase();let any=false;
+  $$('.wl').forEach(r=>{const on=!q||r.dataset.q.includes(q);r.hidden=!on;if(on)any=true});
+  $$('.wl-g').forEach(g=>{g.hidden=!g.querySelector('.wl:not([hidden])')});
+  const n=$('#wordsNone');if(n)n.hidden=any;
 }
 
 /* ───────────── stories ───────────── */
@@ -387,8 +432,8 @@ function renderProfile(){
 
 /* ───────────── router ───────────── */
 let view='learn',cur=null,curB=null,curU=null;
-const VIEWS=['learn','practice','stories','letters','profile','cards'];
-const TAB_OF={lesson:'learn',basic:'learn',guide:'learn',cards:'practice'};
+const VIEWS=['learn','practice','stories','letters','profile','cards','words'];
+const TAB_OF={lesson:'learn',basic:'learn',guide:'learn',cards:'practice',words:'practice'};
 function route(){
   const h=location.hash.replace('#','');let m;
   if(SES){SES=null;const el=$('#player');if(el){el.hidden=true;el.innerHTML=''}document.body.classList.remove('in-player')}
@@ -407,7 +452,7 @@ function render(top){
   applyPrefs();
   const tab=TAB_OF[view]||view;
   $$('[data-tab]').forEach(a=>{a.dataset.tab===tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
-  ({learn:renderLearn,practice:renderPractice,stories:renderStories,letters:renderLetters,profile:renderProfile,cards:renderCards,basic:()=>renderBasic(curB),lesson:()=>renderLesson(cur),guide:()=>renderGuide(curU)})[view]();
+  ({learn:renderLearn,practice:renderPractice,stories:renderStories,letters:renderLetters,profile:renderProfile,cards:renderCards,words:renderWords,basic:()=>renderBasic(curB),lesson:()=>renderLesson(cur),guide:()=>renderGuide(curU)})[view]();
   refreshTop();
   if(top){window.scrollTo(0,0);if(view==='learn')requestAnimationFrame(scrollToCurrent)}
 }
@@ -424,6 +469,8 @@ document.addEventListener('click',e=>{
   const tst=t.closest('[data-test]');if(tst)return openTestSheet(UBY[tst.dataset.test]);
   const tg=t.closest('[data-test-go]');if(tg){closeSheet();return startTestOut(UBY[tg.dataset.testGo])}
   const pr=t.closest('[data-prac]');if(pr)return startPractice(pr.dataset.prac);
+  const wg=t.closest('[data-wgoal]');if(wg){prefs.goal=+wg.dataset.wgoal;savePrefs();$$('[data-wgoal]').forEach(b=>{const on=b===wg;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});refreshTop();return}
+  const wl=t.closest('[data-welcome]');if(wl){closeSheet();if(wl.dataset.welcome==='place')return startPlacement();return startNode(currentNode())}
   const sy=t.closest('[data-story]');if(sy)return startStory(STORY_BY[sy.dataset.story]);
   const cir=t.closest('.cir');if(cir)return selectCir(+cir.dataset.c);
   const trb=t.closest('[data-tr]');if(trb){prefs.tr=trb.dataset.tr;savePrefs();const y=window.scrollY;render(false);window.scrollTo(0,y);return}
@@ -445,6 +492,7 @@ document.addEventListener('click',e=>{
   else if(act==='fc-got')fcGrade(true);
   else if(act==='fc-again')fcGrade(false);
   else if(act==='fc-close'){FC=null;renderCards()}
+  else if(act==='place')startPlacement();
   else if(act==='listen-on'){prefs.noListenUntil=0;savePrefs();render(false)}
   else if(act==='reset'){resetAsk=true;render(false)}
   else if(act==='reset-no'){resetAsk=false;render(false)}
@@ -454,6 +502,7 @@ document.addEventListener('change',e=>{
   const id=e.target.id,map={setSfx:'sfx',setAuto:'auto',setSpk:'spk'};
   if(map[id]){prefs[map[id]]=e.target.checked;savePrefs();if(id==='setSfx'&&prefs.sfx)SFX.ok()}
 });
+app.addEventListener('input',e=>{if(e.target.id==='wordsQ')filterWords(e.target.value)});
 app.addEventListener('submit',e=>{if(e.target.id==='askForm'){e.preventDefault();const v=$('#askIn').value;if(v.trim())ask(v)}});
 document.addEventListener('keydown',e=>{
   if(SES)return;
@@ -466,5 +515,6 @@ document.addEventListener('keydown',e=>{
 
 $$('[data-ic]').forEach(el=>{el.innerHTML=ICON[el.dataset.ic]||''});
 route();
+if(!prefs.welcomed&&!totalXP()&&!Object.keys(state.done).length&&view==='learn')showWelcome();
 initSpeech();
 initRemote();

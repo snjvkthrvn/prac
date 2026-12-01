@@ -168,16 +168,18 @@ function check(){
 }
 function record(e,ok){
   const first=!e.retry;
-  if(first){if(ok)SES.ok++;else{SES.bad++;SES.missed.push(e)}if(e.key)noteMiss(e.key,ok);if(e.sid)SES.seen[e.sid]=(SES.seen[e.sid]!==false)&&ok}
+  if(first){if(ok){SES.ok++;SES.combo=(SES.combo||0)+1}else{SES.bad++;SES.combo=0;SES.missed.push(e)}if(e.key)noteMiss(e.key,ok);if(e.sid)SES.seen[e.sid]=(SES.seen[e.sid]!==false)&&ok;
+    if(SES.placement&&e.stage!=null){const g=SES.stages[e.stage]||(SES.stages[e.stage]={seen:0,bad:0});g.seen++;if(!ok)g.bad++}}
   if(ok){SES.doneN++;return}
   if(SES.hearts!=null){SES.hearts--;SES.doneN++;return}
   if((e.tries||0)<2)SES.queue.push(Object.assign({},e,{retry:true,tries:(e.tries||0)+1}));else SES.doneN++;
 }
 function advance(){
   const e=SES.queue[SES.i];
-  if(e&&(e.t==='intro'||e.t==='match'))SES.doneN++;
+  if(explCtl){explCtl.abort();explCtl=null}SES.expl=null;
+  if(e&&(e.t==='intro'||e.t==='tip'||e.t==='match'))SES.doneN++;
   if(e&&e.t==='match'){if(e.sids)e.sids.forEach(id=>{if(SES.seen[id]===undefined)SES.seen[id]=!SES.m.missed});SES.m.missed?SES.bad++:SES.ok++}
-  if(SES.hearts!=null&&SES.hearts<=0){SES.phase='fail';renderPlayer();return}
+  if(SES.hearts!=null&&SES.hearts<=0){if(SES.placement)return finish();SES.phase='fail';renderPlayer();return}
   SES.i++;
   if(SES.i>=SES.queue.length)return finish();
   showEx();
@@ -191,7 +193,7 @@ function skipListening(){
 }
 function finish(){
   const R=SES,secs=Math.round((Date.now()-R.start)/1000),graded=R.ok+R.bad,acc=graded?Math.round(100*R.ok/graded):100;
-  const perfect=R.bad===0&&graded>0,passed=R.hearts==null||R.hearts>0;
+  const perfect=R.bad===0&&graded>0,passed=R.placement||R.hearts==null||R.hearts>0;
   for(const id in R.seen)seeWord(id,R.seen[id]);
   let xp=passed?(R.xp||10)+(perfect&&R.kind!=='practice'?5:0):0;
   if(passed&&R.onDone)R.onDone(R,{acc,perfect});
@@ -204,13 +206,26 @@ function finish(){
 }
 
 /* ---------- rendering ---------- */
+const hintTokens=s=>String(s).split(' ').map(t=>{const core=t.replace(/[.,!?;:“”"]/g,''),tail=t.slice(core.length);return core&&t.startsWith(core)?`<button type="button" class="hw" data-pl="hint" data-w="${esc(core)}">${esc(core)}</button>${esc(tail)}`:esc(t)}).join(' ');
+function showHint(b){
+  const box=b.closest('.pl-in');if(!box)return;
+  box.querySelectorAll('.hint-pop').forEach(x=>x.remove());
+  const w=b.dataset.w,g=HINT_OF[w],pop=document.createElement('div');
+  pop.className='hint-pop';pop.setAttribute('role','status');
+  pop.innerHTML=`<span class="hp-ta" lang="ta">${esc(w)}</span>${prefs.tr==='off'?'':`<span class="hp-tr">${esc(tr(w))}</span>`}<span class="hp-en">${g?esc(g):'No hint for this word yet.'}</span>`;
+  box.appendChild(pop);
+  const r=b.getBoundingClientRect(),br=box.getBoundingClientRect();
+  pop.style.left=Math.max(0,Math.min(r.left-br.left,br.width-pop.offsetWidth))+'px';pop.style.top=(r.bottom-br.top+6)+'px';
+  say(w);
+}
+function mdHTML(text){return esc(text).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').split(/\n{2,}/).map(b=>{const L=b.split('\n');return L.every(l=>/^\s*([-*•]|\d+\.)\s+/.test(l))?'<ul>'+L.map(l=>'<li>'+l.replace(/^\s*([-*•]|\d+\.)\s+/,'')+'</li>').join('')+'</ul>':'<p>'+L.join('<br>')+'</p>'}).join('')}
 const trLine=(s,cls)=>prefs.tr==='off'?'':`<p class="tr ${cls||'ex-tr'}">${esc(tr(s))}</p>`;
 function srcHTML(e){
   let h='';
   if(e.audioOnly)h+=`<div class="ex-audio"><button type="button" class="aud big" data-say="${esc(e.audio)}" aria-label="Play again">${ICON.spk}</button><button type="button" class="aud slow" data-say="${esc(e.audio)}" data-slow="1">Slower</button></div>`;
   else if(e.big)h+=`<div class="ex-big">${e.audio?`<button type="button" class="aud" data-say="${esc(e.audio)}" aria-label="Hear it">${ICON.spk}</button>`:''}<span class="ex-big-ta" lang="ta">${esc(e.big)}</span></div>${e.noTr?'':trLine(e.big,'ex-tr center')}`;
-  if(e.show)h+=`<div class="bubble"><button type="button" class="aud" data-say="${esc(e.audio||e.show)}" aria-label="Hear it">${ICON.spk}</button><div class="b-in"><p class="b-ta" lang="ta">${esc(e.show)}</p>${trLine(e.show,'b-tr')}${e.showSp&&prefs.spk?`<p class="b-sp"><span class="label">Spoken</span>${ta(e.showSp)}</p>`:''}</div></div>`;
-  if(e.showWritten)h+=`<div class="bubble"><button type="button" class="aud" data-say="${esc(e.showWritten)}" aria-label="Hear it">${ICON.spk}</button><div class="b-in"><p class="b-lab">Written</p><p class="b-ta" lang="ta">${esc(e.showWritten)}</p>${trLine(e.showWritten,'b-tr')}</div></div>`;
+  if(e.show)h+=`<div class="bubble"><button type="button" class="aud" data-say="${esc(e.audio||e.show)}" aria-label="Hear it">${ICON.spk}</button><div class="b-in"><p class="b-ta" lang="ta">${hintTokens(e.show)}</p>${trLine(e.show,'b-tr')}${e.showSp&&prefs.spk?`<p class="b-sp"><span class="label">Spoken</span>${ta(e.showSp)}</p>`:''}</div></div>`;
+  if(e.showWritten)h+=`<div class="bubble"><button type="button" class="aud" data-say="${esc(e.showWritten)}" aria-label="Hear it">${ICON.spk}</button><div class="b-in"><p class="b-lab">Written</p><p class="b-ta" lang="ta">${hintTokens(e.showWritten)}</p>${trLine(e.showWritten,'b-tr')}</div></div>`;
   if(e.showEn)h+=`<div class="bubble en"><div class="b-in"><p class="b-en">${esc(e.showEn)}</p></div></div>`;
   if(e.kural)h+=`<p class="q-kural" lang="ta">${e.kural}</p>${e.kuralEn?`<p class="muted small center">“${esc(e.kuralEn)}”</p>`:''}`;
   if(e.quote)h+=`<p class="ex-quote">“${esc(e.quote)}”</p>`;
@@ -245,8 +260,13 @@ function introHTML(e){
     ${trLine(w.ta,'intro-tr')}<p class="intro-en">${esc(w.alts.join(', '))}</p>
     ${w.sp&&prefs.spk?`<p class="intro-sp"><span class="label">Spoken</span><button type="button" class="linkbtn" data-say="${esc(w.sp)}" lang="ta">${esc(w.sp)}</button></p>`:''}</div>`;
 }
+function tipHTML(e){
+  const p=e.p;
+  return `<p class="ex-tag">Tip · ${esc(e.unit)}</p><div class="tip-card"><h2 class="ex-h">${taWrap(p.h)}</h2><p>${taWrap(p.b)}</p><div class="ex">${p.ex.map(([a,b])=>`<div class="ex-row"><span class="ex-ta"><button type="button" class="linkbtn tip-say" data-say="${esc(a.replace(/[·→]/g,','))}" lang="ta">${esc(a)}</button>${prefs.tr==='off'?'':`<span class="tr">${esc(tr(a))}</span>`}</span><span class="ex-en">${esc(b)}</span></div>`).join('')}</div></div>`;
+}
 function bodyHTML(e){
   if(e.t==='intro')return introHTML(e);
+  if(e.t==='tip')return tipHTML(e);
   let h=`<h2 class="ex-h">${e.t==='match'?'Match the pairs':e.prompt}</h2>`;
   if(e.t==='match')return h+matchHTML(e);
   h+=srcHTML(e);
@@ -262,7 +282,7 @@ function answerHTML(e){
 }
 function footHTML(e){
   const wrap=(cls,msg,btns)=>`<div class="pl-foot ${cls}"><div class="pl-foot-in"><div class="pl-fb" aria-live="polite">${msg}</div><div class="pl-acts">${btns}</div></div></div>`;
-  if(e.t==='intro')return wrap('','',`<button type="button" class="btn primary big" data-pl="continue">Continue</button>`);
+  if(e.t==='intro'||e.t==='tip')return wrap('','',`<button type="button" class="btn primary big" data-pl="continue">Continue</button>`);
   if(e.t==='match'){const all=SES.m.done.size===e.pairs.length;return wrap(all?'is-ok':'',all?`<div class="fb-h">${PRAISE[0][0]} <span>All matched</span></div>`:'',`<button type="button" class="btn big ${all?'ok':'primary'}" data-pl="continue"${all?'':' disabled'}>Continue</button>`)}
   if(SES.phase==='fb'){
     const r=SES.result;
@@ -271,9 +291,11 @@ function footHTML(e){
       if(r.almost)extra+=`<p>Watch the spelling: ${esc(e.answerText)}</p>`;
       else if(e.t==='build'&&e.lang==='en'&&normEn(r.given)!==normEn(e.answerText))extra+=`<p>Also correct: ${esc(e.answerText)}</p>`;
       if(e.explain)extra+=`<p class="fb-x">${e.explain}</p>`;
+      if(SES.combo>=5&&SES.combo%5===0)extra+=`<p class="fb-combo">${SES.combo} in a row!</p>`;
       return wrap('is-ok',`<div class="fb-h">${ICON.check} ${p[0]} <span>${p[1]}</span></div>${extra}`,`<button type="button" class="btn big ok" data-pl="continue">Continue</button>`);
     }
-    return wrap('is-bad',`<div class="fb-h">Correct answer:</div><p class="fb-ans">${answerHTML(e)}</p>${e.explain?`<p class="fb-x">${e.explain}</p>`:''}`,`<button type="button" class="btn big bad" data-pl="continue">Got it</button>`);
+    const ex=sample&&!SES.expl&&['pick','build','type'].includes(e.t)?`<button type="button" class="btn ghost" data-pl="explain">Explain</button>`:'';
+    return wrap('is-bad',`<div class="fb-h">Correct answer:</div><p class="fb-ans">${answerHTML(e)}</p>${e.explain?`<p class="fb-x">${e.explain}</p>`:''}`,`${ex}<button type="button" class="btn big bad" data-pl="continue">Got it</button>`);
   }
   const listen=e.audioOnly?`<button type="button" class="btn ghost" data-pl="skip">Can't listen now</button>`:'';
   return wrap('','',`${listen}<button type="button" class="btn primary big" data-pl="check"${canCheck(e)?'':' disabled'}>Check</button>`);
@@ -307,6 +329,7 @@ function topHTML(){
   const pct=Math.round(100*SES.doneN/Math.max(1,SES.total));
   return `<div class="pl-top"><div class="pl-top-in"><button type="button" class="pl-x" data-pl="quit" aria-label="Quit">${ICON.x}</button>
   <div class="pl-bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+  ${(SES.combo||0)>=3?`<span class="pl-combo" title="Correct answers in a row">${ICON.flame}<b class="tnum">${SES.combo}</b></span>`:''}
   ${SES.hearts!=null?`<span class="pl-hearts" aria-label="${SES.hearts} hearts left">${ICON.heart}<b>${SES.hearts}</b></span>`:''}</div></div>`;
 }
 function renderPlayer(){
@@ -318,7 +341,7 @@ function renderPlayer(){
     return;
   }
   const e=SES.queue[SES.i];
-  el.innerHTML=`${topHTML()}<div class="pl-body"><div class="pl-in${e.retry?' is-retry':''}">${e.retry?'<p class="ex-tag redo">Previous mistake</p>':''}${bodyHTML(e)}</div></div>${footHTML(e)}${SES.confirm?confirmHTML():''}`;
+  el.innerHTML=`${topHTML()}<div class="pl-body"><div class="pl-in${e.retry?' is-retry':''}">${e.retry?'<p class="ex-tag redo">Previous mistake</p>':''}${bodyHTML(e)}${SES.expl?explHTML():''}</div></div>${footHTML(e)}${SES.confirm?confirmHTML():''}`;
 }
 const confirmHTML=()=>`<div class="pl-modal" role="alertdialog" aria-modal="true" aria-labelledby="qtH"><div class="pl-modal-in"><h2 id="qtH">Leave this lesson?</h2><p class="muted">You'll lose the progress you've made in it.</p><div class="pl-acts col"><button type="button" class="btn primary big" data-pl="keep">Keep learning</button><button type="button" class="btn ghost" data-pl="leave">Leave</button></div></div></div>`;
 
@@ -338,6 +361,7 @@ function tapMatch(side,pi){
 function onPlayerClick(ev){
   if(!SES)return;
   const t=ev.target,sayB=t.closest('[data-say]');
+  if(!t.closest('.hw'))$$('#player .hint-pop').forEach(x=>x.remove());
   if(sayB){say(sayB.dataset.say,!!sayB.dataset.slow);if(!sayB.dataset.pl)return}
   const b=t.closest('[data-pl]');if(!b||b.disabled)return;
   const a=b.dataset.pl,i=+b.dataset.i;
@@ -346,6 +370,8 @@ function onPlayerClick(ev){
   if(a==='keep'){SES.confirm=false;renderPlayer();return}
   if(a==='leave'||a==='close')return closePlayer();
   if(a==='retry'){const o=SES.retryCfg;closePlayer();if(o)o();return}
+  if(a==='hint')return showHint(b);
+  if(a==='explain')return explain();
   if(SES.phase==='fb'&&a!=='continue')return;
   if(a==='opt'){SES.sel=i;SFX.tap();const e=SES.queue[SES.i];const o=e.opts[i];if(o.lang==='ta'&&!e.audioOnly&&prefs.auto&&speech==='browser')say(o.label);renderPlayer();return}
   if(a==='tile'){SES.built.push(i);const e=SES.queue[SES.i];if(e.lang==='ta'&&prefs.auto&&speech==='browser')say(e.tiles[i]);SFX.tap();renderPlayer();return}
@@ -370,7 +396,7 @@ document.addEventListener('keydown',ev=>{
   if(ev.key==='Enter'&&!ev.shiftKey){
     if(SES.phase==='end'||SES.phase==='fail'){ev.preventDefault();return closePlayer()}
     ev.preventDefault();
-    if(SES.phase==='fb'||e.t==='intro'||(e.t==='match'&&SES.m.done.size===e.pairs.length))return advance();
+    if(SES.phase==='fb'||e.t==='intro'||e.t==='tip'||(e.t==='match'&&SES.m.done.size===e.pairs.length))return advance();
     return check();
   }
   if(inText||SES.phase!=='ask'||!e)return;
@@ -439,4 +465,35 @@ function storyKey(ev){
   const it=SES.items[SES.li];
   if(ev.key==='Enter'){ev.preventDefault();if(SES.phase==='end')return closePlayer();if(Array.isArray(it)||SES.qans!=null)return storyNext()}
   else if(/^[1-3]$/.test(ev.key)&&it&&!Array.isArray(it)&&SES.qans==null){const b=$(`#player [data-pl="qa"][data-i="${+ev.key-1}"]`);if(b)storyClick('qa',b)}
+}
+
+/* ---------- ask Claude to explain an answer ---------- */
+let explCtl=null;
+function explainPrompt(e,r){
+  const strip=x=>String(x||'').replace(/<[^>]+>/g,'').trim(),correct=e.t==='pick'?e.opts[e.ans].label:e.answerText;
+  const ctx=[e.show&&'Tamil sentence shown: '+e.show,e.showWritten&&'Written Tamil shown: '+e.showWritten,e.showEn&&'English shown: '+e.showEn,e.big&&'Shown: '+e.big,
+    e.kural&&'Sentence with a gap: '+strip(e.kural),e.kuralEn&&'Meaning: '+e.kuralEn,e.quote&&'Quote: '+e.quote,e.audioOnly&&'The learner heard: '+e.audio].filter(Boolean).join('\n');
+  return `You are a patient Tamil tutor helping a heritage speaker relearn Tamil. Explain one exercise from their lesson.
+
+Exercise: ${strip(e.prompt)}
+${ctx}
+Correct answer: ${correct}
+Learner's answer: ${r.given}
+
+The learner was wrong. In under 120 words, explain why the correct answer is right and what was off about theirs. Write every Tamil word in Tamil script followed by a romanized reading in parentheses. Use plain English and short paragraphs, no headings.`;
+}
+const explHTML=()=>{const x=SES.expl;return `<div class="expl" id="explBox" aria-live="polite"><p class="eyebrow">Why?</p><div class="expl-t">${x.err?`<p>${esc(x.err)}</p>`:x.text?mdHTML(x.text):'<p class="muted">Thinking…</p>'}</div></div>`};
+async function explain(){
+  const e=SES.queue[SES.i],r=SES.result;if(!sample||!r)return;
+  if(explCtl)explCtl.abort();
+  const ctl=new AbortController(),S0=SES;explCtl=ctl;
+  SES.expl={text:''};renderPlayer();
+  const paint=t=>{if(SES!==S0||!SES.expl)return;SES.expl.text=t;const b=$('#explBox .expl-t');if(b)b.innerHTML=mdHTML(t)};
+  try{const res=await sample(explainPrompt(e,r),{signal:ctl.signal,onText:({text})=>paint(text)});paint(res.text)}
+  catch(err){
+    if(SES!==S0||!SES.expl)return;const c=err&&err.code;
+    if(c==='cancelled')return;
+    if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(c)){sample=null;document.body.classList.remove('has-ask');SES.expl=null;renderPlayer();return}
+    SES.expl={err:c==='rate_limited'?'Too many questions for now. Try again in a little while.':'The explanation did not come through. Try again later.'};renderPlayer();
+  }finally{if(explCtl===ctl)explCtl=null}
 }
