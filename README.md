@@ -3,32 +3,37 @@ practice for learning
 
 ## Kural Vazhi (குறள் வழி)
 
-A Tamil course in one page: from the script to everyday conversation, with the Thirukkural woven through it.
+Tamil through the Thirukkural, and nothing else, taught with Swami Vivekananda's method of learning
+and the modern calibrations described in *Swami Vivekananda's Method of Learning: A Ground-Up Blueprint*:
+build the instrument (body, breath, attention) first, then let knowledge be uncovered rather than poured in.
 
-- **Path**: 5 sections, 30 units, 173 steps. Script units (vowels, consonants, vowel signs, reading),
-  20 everyday units (greetings, family, food, numbers, home, time, routine, places, shopping,
-  health, nature, past, future, questions, feelings, travel, school, festivals, spoken Tamil),
-  then 6 A2 units (can and must, if and when, comparing, animals, telling a story, polite Tamil).
-  Each unit has lessons opening with a grammar tip, a guidebook, a review, and the kurals that fit its theme.
-- **Start**: a welcome sets the daily goal; a placement test can skip whole sections.
-- **Lessons**: new-word cards, picture choice, meaning both ways, listening, match the pairs,
-  sentence building from tiles (English, Tamil, spoken Tamil, by ear, kural lines), fill the blank,
-  typed answers. Tamil answers can be built from tiles or typed in Tamil script or Tanglish
-  (checked by sound, so *naan soru saappidugiren* counts), and every correct word order is accepted.
-  Tap any word, Tamil or English, for its meaning. Mistakes come back at the end of a lesson,
-  and Claude can explain a wrong answer when the page runs as an artifact. Test out of any unit with three hearts.
-- **Practice**: mixed review, mistakes, spaced word review, write in Tamil, listening, script, grammar, Kural review, kural word quiz, flashcards,
-  and a searchable word list with strength meters.
-- **The whole Kural**: all 1,330 kurals in 133 chapters, in the three books (Virtue, Wealth, Love)
-  and their sections. Each kural has a reading guide, audio, G. U. Pope's verse translation and a
-  prose translation. Read chapter by chapter and track every kural; practise a chapter to learn its
-  kurals (meet each one, pick it from its meaning, fill the missing foot, put it back together);
-  learned kurals come back in a spaced Kural review. Search by number, Tamil, a reading in English
-  letters (*karka*), or English (*learning*). Claude can break any kural into its words and answer
-  questions about it when the page runs as an artifact. The twenty kurals with full lessons link to them.
-- **Stories**: eight short dialogues with comprehension questions.
-- **Progress**: XP, daily goal, streak, achievements, weekly chart. Stored in localStorage;
-  synced to your Claude account when opened as an artifact.
+- **Sit**: one sitting a day, in three lengths (short, standard, or the full 90-minute protocol):
+  settle with slow breathing (in 4, out 6, or Vivekananda's 4-8-4) → gather in (phone away, one written
+  target) → a timed focus block on one idea, with a *Back* button for each return from a wandering mind and
+  a moment of reflection every 15 minutes → a closed-book teach-back → stop cleanly and rest with no input.
+  Whatever the teach-back shows you missed opens the next sitting.
+- **Hear, test, live with it**: every kural goes through Shravana (listen, shadow it aloud five or six times),
+  Manana (guess its meaning before any translation, rebuild it from memory, check) and Nididhyasana
+  (spaced recall at 1, 2, 4, 8, 16 days and beyond). Five spaced recalls make it *assimilated*.
+- **Path**, in four stages: 1 · the sounds of the script, all with Kural words, including the pairs Tamil keeps
+  apart (ல ள ழ, ர ற, long and short) heard in more than one voice; 2 · twenty worked kurals whose
+  explanations fade (fully worked, then half, then try first), with six lessons on the twenty grammatical
+  patterns that recur most in the Kural, counted in the text; 3 · the whole Kural, one anchor chapter at a
+  time, suggested by how familiar its words are; 4 · direct meaning: Tamil only, and fluency rounds.
+- **Four strands**: time is tracked as meaning-focused input, language-focused study, output and fluency,
+  and each plan leans toward the strand that is behind this week.
+- **Kural**: all 1,330 kurals, chapter pages with translations hidden until you have tried, a page per kural
+  (try first, Claude's word-by-word breakdown only after your own reading, keep words with your own gloss),
+  and search by number, Tamil, a reading in English letters, or English.
+- **Words**: your own glossed words in spaced review, the recurring patterns, and a family explorer that shows
+  every foot of the Kural beginning with a given root.
+- **Claude as friction, not a crutch**: it questions your reading instead of translating, gives prompts instead
+  of corrections, explains a wrong answer only after you have answered, and can be switched off entirely.
+- **Audits** every four weeks, unaided: recall kurals from their meaning, read an unseen chapter and mark what
+  you do not know, explain one kural without notes. Gaps pause new material for a week.
+- **Record**: sittings, focused hours, returns per sitting, kurals by phase, the strands, audits, settings.
+  No XP, streaks or badges. Stored in localStorage and synced to your Claude account when opened as an artifact;
+  where Claude offers Tamil dictation, recitations can be spoken instead of typed.
 
 ### Working on it
 
@@ -37,17 +42,22 @@ to regenerate `kural-vazhi/index.html` (a single self-contained file).
 
 | File | Holds |
 |---|---|
-| `src/units.js` | the 20 everyday units: words, sentences, spoken forms, guidebooks |
-| `src/kurals.js` | the 20 Thirukkural lessons |
+| `src/kurals.js` | the 20 worked kurals: words, glosses, grammar, today's Tamil |
 | `src/kural-data.js` | all 1,330 kurals (generated by `tools/kural_data.py`; do not edit by hand) |
-| `src/library.js` | the Kural tab: chapters, kural pages, search, chapter practice, breakdowns |
-| `src/stories.js` | the stories |
-| `src/hints.js` | tap-for-meaning glosses for every sentence word |
-| `src/script.js` | script and grammar guides and their drill questions |
-| `src/core.js` | progress, sync, XP, streaks, achievements, audio |
-| `src/player.js` | the lesson player and every exercise type |
-| `src/app.js` | course map, pages, routing |
+| `src/core.js` | progress model, migration, sync, speech, dictation, sounds |
+| `src/method.js` | assimilation phases, spaced review, the word deck, patterns, stages, strands, the sitting planner, audits |
+| `src/sounds.js` | Stage 1: the sounds of the Kural |
+| `src/library.js` | the Kural tab: chapters, kural pages, search, Kural questions, Claude prompts |
+| `src/kural-page.js` | the worked-kural page and its questions |
+| `src/player.js` | the player: questions, checking by sound, retries |
+| `src/sitting.js` | the sitting protocol and its screens, quick study, review, the audit |
+| `src/letters.js` | the script chart |
+| `src/app.js` | pages (Sit, Path, Words, Record, Method), routing, events |
 | `src/style.css`, `src/app.css` | styles |
+
+Progress saved by the earlier version of the app (the everyday-Tamil course) is migrated on first load:
+kurals, worked lessons and kept words carry over, and the old record is kept untouched under `legacy`
+(and in the browser as `kural-vazhi:v2-backup`).
 
 ### Where the full Kural text comes from
 
@@ -62,6 +72,6 @@ Only public-domain material is kept: the Tamil text, the chapter names, G. U. Po
 translation (1886) and the English prose translation by W. H. Drew (1840, kurals 1–630) and John Lazarus
 (1885, kurals 631–1330). The data set's modern translation and its three modern Tamil commentaries are
 left out. The script repairs the data set's encoding faults (a stray code point used for the vowel sign ி,
-one legacy-font ordering fault, one duplicated syllable, spaces inside 13 words, one misplaced verse line
+one legacy-font ordering fault, one duplicated syllable, spaces inside 15 words, one misplaced verse line
 and a few typos in English titles) and changes nothing else. Its Tamil text matches the twenty hand-checked
 lesson kurals word for word, apart from four spacing and spelling variants found in printed editions.

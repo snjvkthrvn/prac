@@ -1,16 +1,11 @@
 /* ───────────── letters ───────────── */
 let selCons='க';
-const MEI=[['வல்லினம்','hard','கசடதபற'],['மெல்லினம்','soft, nasal','ஙஞணநமன'],['இடையினம்','in between','யரலவழள']];
-const TRICKY=[
- {h:'ல · ள · ழ',t:'Three l sounds. ல: tongue tip just behind the upper teeth. ள: curl the tip back and touch the roof of the mouth. ழ: curl further back and do not touch; this is the zh in தமிழ்.',ex:[['வலி','pain'],['வளி','wind'],['வழி','way, path']]},
- {h:'ந · ன · ண',t:'ந and ன sound nearly alike; ந mostly starts a word and ன ends it, as in நான். ண is the curled-back n.',ex:[['நான்','I'],['மனம்','mind'],['மணம்','fragrance']]},
- {h:'ர · ற',t:'ர is a light tap. ற is firmer, close to a trill. Doubled, ற்ற sounds like tr, and ன்ற like ndr.',ex:[['அரம்','a file (tool)'],['அறம்','virtue'],['நன்றி','thanks']]}
-];
 function renderLetters(){
   const iso=isoWord,sp=spokenWord;
   app.innerHTML=`
+  <nav class="crumbs"><a href="#path">← The path</a><span class="muted">Stage 1 · Sound</span></nav>
   <header class="l-head">
-    <p class="eyebrow">${ta('எழுத்து')} · Letters</p>
+    <p class="eyebrow">${ta('எழுத்து')} · The script</p>
     <h1>Life, body, and the letter in between</h1>
     <p class="lede">Tamil grammar calls vowels ${ta('உயிர்')} (life) and consonants ${ta('மெய்')} (body). Join them and you get ${ta('உயிர்மெய்')}, a body with life in it, like ${ta('கா')}. Twelve vowels, eighteen consonants, 216 combinations and one ${ta('ஃ')} make the 247 letters. Where your device can speak Tamil, tap a letter to hear it.</p>
   </header>
@@ -43,13 +38,13 @@ function renderLetters(){
   <section class="sec">
     <p class="eyebrow">Sounds to watch</p>
     <h2>The pairs that trip people up</h2>
-    <div class="tricky">${TRICKY.map(t=>`<div class="trick"><h3 lang="ta">${t.h}</h3><p>${esc(t.t)}</p>${t.ex.map(([w,g])=>`<div class="say-row"><span class="sw" lang="ta">${w}</span><span class="sg"><span class="tl" style="font-style:italic">${esc(iso(w))}</span> · ${esc(g)}</span><button type="button" class="icon spk" data-say="${w}" aria-label="Hear ${w}">${SPK}</button></div>`).join('')}</div>`).join('')}</div>
+    <div class="tricky">${TRICKY.map(t=>`<div class="trick"><h3 lang="ta">${t.h}</h3><p>${taWrap(t.t)}</p>${t.ex.map(([w,g])=>`<div class="say-row"><span class="sw" lang="ta">${w}</span><span class="sg"><span class="tl" style="font-style:italic">${esc(iso(w))}</span> · ${esc(g)}</span><button type="button" class="icon spk" data-say="${w}" aria-label="Hear ${w}">${SPK}</button></div>`).join('')}</div>`).join('')}</div>
   </section>
 
   <section class="sec">
     <p class="eyebrow">${ta('எண்கள்')} · Numerals</p>
     <h2>Tamil numerals</h2>
-    <p class="muted">Every lesson's kural number is also written this way, in the corner of the leaf.</p>
+    <p class="muted">Every kural's number is also written this way, in the corner of its leaf.</p>
     <div class="nums">${[...'௧௨௩௪௫௬௭௮௯'].map((d,i)=>`<div><b lang="ta">${d}</b><span class="tnum">${i+1}</span></div>`).join('')}<div><b lang="ta">௰</b><span class="tnum">10</span></div><div><b lang="ta">௱</b><span class="tnum">100</span></div><div><b lang="ta">௲</b><span class="tnum">1000</span></div></div>
   </section>`;
 }

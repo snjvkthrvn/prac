@@ -5,14 +5,13 @@ function segHTML(){
 }
 function renderLesson(L){
   selCir=null;
-  const pal=PAL(L.n),d=isDone(L.n),u=KURAL_UNIT[L.n];
+  const pal=PAL(L.n),d=fadeOf(L.n);
   let idx=0;
   const cirs=L.lines.map(line=>`<div class="k-line">${line.map(c=>{const i=idx++;return `<button type="button" class="cir" data-c="${i}" aria-pressed="false"><span class="cir-ta" lang="ta">${esc(clean(c))}</span><span class="cir-tr tr">${esc(tr(c))}</span></button>`}).join('')}</div>`).join('');
-  const nCards=CARD_WORDS.filter(w=>w.Ls.includes(L)).length;
   app.innerHTML=`
-  <nav class="crumbs"><a href="#learn">← The path</a><span class="muted">${u?esc(u.label):'Thirukkural'}</span></nav>
+  <nav class="crumbs"><a href="#path">← The path</a><a class="muted" href="#ch-${L.ch[0]}">Chapter ${L.ch[0]}</a></nav>
   <header class="l-head">
-    <p class="eyebrow">${ta(pal.ta)} · ${ta('அதிகாரம் '+L.ch[0])} · ${ta(L.ch[1])}</p>
+    <p class="eyebrow">Worked kural · ${ta(pal.ta)} · ${ta('அதிகாரம் '+L.ch[0])} · ${ta(L.ch[1])}</p>
     <h1>${esc(L.theme)}</h1>
     <p class="muted">Kural ${L.n}, from chapter ${L.ch[0]}: ${esc(L.ch[2])}</p>
   </header>
@@ -60,11 +59,11 @@ function renderLesson(L){
   </section>
 
   <section class="sec">
-    <p class="eyebrow">${ta('பயிற்சி')} · Practice</p>
-    <h2>Make it stick</h2>
-    <p class="gram-b">A short session on this kural: what its words mean, the missing foot, and putting both lines back in order. Finishing it marks the kural as learned.</p>
-    <div class="actions"><button type="button" class="btn primary" data-act="kpractice">Practise this kural</button></div>
-    <div class="done-box" id="doneBox">${doneBoxHTML(L,d,nCards)}</div>
+    <p class="eyebrow">${ta('பயிற்சி')} · Study</p>
+    <h2>Make it yours</h2>
+    <p class="gram-b">This page is the whole worked example. In a sitting it is studied the method's way: heard and shadowed, explained with ${d==='full'?'everything shown':'some glosses held back until you have guessed'}, recalled, explained back in your own words, then reviewed on a spaced schedule.</p>
+    <div class="done-box" id="kStatus">${kStatusHTML(kuralAt(L.n))}</div>
+    <div class="actions" style="margin-top:12px"><button type="button" class="btn primary" data-pickk="${L.n}">${ICON.pearl} Make it the next sitting's pearl</button><button type="button" class="btn" data-studyk="${L.n}">Study it now</button></div>
   </section>
 
   <section class="sec ask">
@@ -74,14 +73,8 @@ function renderLesson(L){
     <form class="ask-row" id="askForm"><input id="askIn" type="text" autocomplete="off" placeholder="Your own question, in English or Tamil"><button class="btn primary" type="submit">Ask</button></form>
     <div class="answer" id="askOut" hidden></div>
     <div class="actions" style="margin-top:8px"><button type="button" class="btn small" id="askStop" hidden>Stop</button></div>
-    <p class="ask-note">Answers use your own Claude account and can be wrong; check anything surprising against the notes above.</p>
-  </section>
-
-  ${pagerHTML('k'+L.n)}`;
-}
-function doneBoxHTML(L,d,n){
-  return d?`<button type="button" class="btn primary" disabled>${CHECK} Learned</button><span>Its ${n} words are in your practice deck.</span><button type="button" class="linkbtn" data-act="undo">Undo</button>`
-          :`<span>Practise it, or if you already know it:</span><button type="button" class="linkbtn" data-act="learn">mark it as learned</button>`;
+    <p class="ask-note">Claude answers questions about ideas, words and endings, and asks for your own reading before it translates. It can be wrong; check it against the notes above.</p>
+  </section>`;
 }
 function selectCir(i){
   const L=cur;selCir=selCir===i?null:i;
@@ -126,10 +119,12 @@ function lessonQuestions(L){
   return [...ws.map(w=>qMeaning(w,L)),qComplete(L)];
 }
 /* ───────────── ask Claude ───────────── */
-const ASK_CHIPS=["How would I say this in everyday spoken Tamil?","Give me three simple sentences that use words from this kural.","Walk me through the sandhi in this kural.","Which of these words will I still hear today?"];
+const ASK_CHIPS=["Ask me questions that check I understand this kural.","How would I say this in everyday spoken Tamil?","Walk me through the sandhi in this kural.","Which of these words will I still hear today?"];
 let askCtl=null;
 function askPrompt(L,q){
   return `You are a patient Tamil tutor. The learner is a heritage speaker relearning Tamil through the Thirukkural. They can follow some Tamil but are rebuilding reading and grammar.
+
+${AI_RULES} Here the learner has a full worked example in front of them, so explaining is fine; but if they ask you to quiz them, ask questions and wait.
 
 Answer their question about the kural below in under 220 words unless they ask for more. Write every Tamil word in Tamil script followed by a romanized reading in parentheses, for example கற்க (karka). Explain in plain English. When you give spoken or colloquial Tamil, say so. If commentators disagree about a reading, say so briefly. Use short paragraphs or a short list; no headings.
 
