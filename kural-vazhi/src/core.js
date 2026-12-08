@@ -1,0 +1,208 @@
+/* ───────────── helpers ───────────── */
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const ta=s=>`<span lang="ta">${esc(s)}</span>`;
+// escape, then mark every run of Tamil so it gets the Tamil font
+const taWrap=s=>esc(s).replace(/[஀-௿]+(?:[ ,·\-–→+]+[஀-௿]+)*/g,m=>`<span lang="ta">${m}</span>`);
+const DAY=864e5;
+const pad2=n=>String(n).padStart(2,'0');
+const dayKey=(d=new Date())=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const svg=(p,f)=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" ${f?'fill="currentColor"':'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${p}</svg>`;
+const ICON={
+ spk:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.6 8.6 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+ check:'<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ star:svg('<path d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.5l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>',1),
+ book:svg('<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>'),
+ leaf:svg('<path d="M4.5 20.5C4 11 9.5 4.6 20 3.5c-.6 10.6-6.7 16.6-15.5 17zM4.5 20.5 14 11M9 15.5h4M11.5 13V9"/>'),
+ chat:svg('<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>'),
+ x:svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+ lock:svg('<rect x="5.5" y="10.5" width="13" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
+ ear:svg('<path d="M8 9a4.5 4.5 0 1 1 9 0c0 3-3 3.5-3 6.5a3 3 0 0 1-5.5 1.6M10.5 9a2 2 0 0 1 4 0"/>'),
+ redo:svg('<path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/>'),
+ target:svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>'),
+ pen:svg('<path d="M4 20l4.5-1L19 8.5 15.5 5 5 15.5zM13.5 7l3.5 3.5"/>'),
+ search:svg('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20.5 20.5"/>'),
+ sit:svg('<circle cx="12" cy="5" r="2.2"/><path d="M12 7.6v4.6M7.2 10.4l4.8 1.8 4.8-1.8M4.5 18.2c2.6-2 4.8-2.9 7.5-2.9s4.9.9 7.5 2.9M3.5 20.6h17"/>'),
+ path:svg('<circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="5.5" r="2"/><path d="M8 18.5h6a3.4 3.4 0 0 0 0-6.8h-4a3.4 3.4 0 0 1 0-6.2h6"/>'),
+ chart:svg('<path d="M5.5 20v-6.5M12 20V5.5M18.5 20V10M3 20.5h18"/>'),
+ wind:svg('<path d="M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3M3 12h7"/>'),
+ mic:svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'),
+ eye:svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
+ timer:svg('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 2.5h5"/>'),
+ moon:svg('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'),
+ back:svg('<path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+ pearl:svg('<circle cx="12" cy="12" r="7.5"/><circle cx="9.6" cy="9.6" r="1.7" fill="currentColor" stroke="none"/>'),
+ play:svg('<path d="M7 4.5v15l12-7.5z"/>',1),
+ stop:svg('<rect x="6" y="6" width="12" height="12" rx="2.5"/>',1)
+};
+const SPK=ICON.spk,CHECK=ICON.check;
+
+/* ───────────── progress model (version 3) ─────────────
+   kr:   each kural {p,b,d,r,t}. p: 1 heard (Shravana), 2 tested (Manana), 3 internalising (Nididhyasana).
+         b: review strength 0–8, d: next review, r: spaced recalls passed. Strength 5 or more counts as assimilated.
+   wd:   your own word deck {id:{ta,g,n,b,d,t,x?,pat?}}: ta the word, g your gloss, n the kural it came from, x removed.
+   done: finished lessons {id:{on,t,skip?}}: s1..s5 sound, k<n> worked kurals, p1..p6 patterns.
+   miss: questions you missed {key:{n,t}}, which come back in review.
+   log:  {YYYY-MM-DD:{device:{f,i,l,o,u,n,w}}}: seconds of focus (f) and per strand (i input, l study, o output, u fluency),
+         sittings (n) and returns from a wandering mind (w). Kept per device so two devices add up.
+   aud:  assimilation audits {id:{t,pass,score,...}}.  gap: what the last teach-back showed you missed.
+   anc:  your anchor chapter.  pick: a lesson you chose as the next pearl.
+   legacy: the record from the earlier course, kept untouched. */
+const LS='kural-vazhi:v1';
+const emptyState=()=>({v:3,kr:{},wd:{},done:{},miss:{},log:{},aud:{},gap:{t:0,items:[]},anc:{c:0,t:0},pick:{t:0}});
+let state=emptyState();
+let prefs={tr:'spoken',len:'std',breath:'46',hideEn:true,taOnly:false,sfx:true,auto:true,aiFree:false};
+function migrate(s){
+  if(!s||typeof s!=='object')return null;
+  if(s.v===3){const o=emptyState();for(const k in o)if(s[k]!=null&&typeof s[k]==='object')o[k]=s[k];o.v=3;if(s.legacy)o.legacy=s.legacy;return o}
+  const o=emptyState(),now=Date.now(),done={},kr=s.kr||{};
+  // the first format kept kural lessons under their number
+  for(const k in (s.done||{})){const d=s.done[k];if(d)done[/^\d+$/.test(k)?'k'+k:k]=d}
+  for(const k in kr){const x=kr[k];if(!x)continue;o.kr[k]=x.s>=2?{p:3,b:Math.max(1,x.b||1),d:x.d||now,r:0,t:x.t||now}:{p:x.s>=1?1:0,b:0,t:x.t||now}}
+  for(const k in done){const d=done[k];if(!d||!d.on||!/^k\d+$/.test(k))continue;const n=+k.slice(1);if(!BY_N[n])continue;
+    o.done[k]={on:true,t:d.t||now};if((o.kr[n]||{}).p!==3)o.kr[n]={p:3,b:1,d:now,r:0,t:now}}
+  const ws=Object.assign({},s.cards||{},s.words||{});
+  for(const id in ws){const c=CARD_WORDS.find(x=>x.id===id);if(!c)continue;const w=ws[id]||{};o.wd['w:'+c.t]={ta:c.t,g:c.gs[0],n:c.L.n,b:Math.min(8,w.s||w.b||0),d:w.d||now,t:w.t||now}}
+  for(const k in (s.miss||{}))if(/^kq:/.test(k))o.miss[k]=s.miss[k];
+  if(Object.keys(s).length)o.legacy=s;
+  return o;
+}
+let firstRun=false,migrated=false;
+try{
+  const raw=localStorage.getItem(LS),old=JSON.parse(raw||'null');
+  if(old&&old.v!==3){try{localStorage.setItem('kural-vazhi:v2-backup',raw)}catch(e){}migrated=true}
+  const s=migrate(old);if(s){state=s;if(migrated)localStorage.setItem(LS,JSON.stringify(state))}else firstRun=true;
+}catch(e){}
+try{const p=JSON.parse(localStorage.getItem(LS+':prefs')||'null');if(p&&typeof p==='object')Object.assign(prefs,p)}catch(e){}
+let DEV='d'+Math.random().toString(36).slice(2,9);
+try{const d=localStorage.getItem('kural-vazhi:dev');if(d)DEV=d;else localStorage.setItem('kural-vazhi:dev',DEV)}catch(e){}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}}
+function savePrefs(){try{localStorage.setItem(LS+':prefs',JSON.stringify(prefs))}catch(e){}}
+function persist(){saveLocal();queueRemote()}
+
+const nodeDone=id=>!!(state.done[id]&&state.done[id].on);
+function markNode(id,on,extra){const o=state.done[id]||{};state.done[id]=Object.assign({},o,{on:!!on,t:Date.now()},extra||{});persist()}
+const bestOf=id=>(state.done[id]||{}).best||0;
+
+// time and attention, per day and device
+function logAdd(o){const d=dayKey(),day=state.log[d]||(state.log[d]={}),me=day[DEV]||(day[DEV]={});for(const k in o)if(o[k])me[k]=Math.round((me[k]||0)+o[k]);persist()}
+function logOn(d){const o={f:0,i:0,l:0,o:0,u:0,n:0,w:0},day=state.log[d];if(day)for(const dev in day){const x=day[dev]||{};for(const k in x)if(typeof x[k]==='number')o[k]=(o[k]||0)+x[k]}return o}
+const minsOn=d=>Math.round(logOn(d).f/60);
+
+function noteMiss(key,ok){
+  if(!key)return;const o=state.miss[key],n=o?o.n:0,nn=ok?Math.max(0,n-1):Math.min(4,n+2);
+  if(!o&&ok)return;if(o&&nn===n)return;state.miss[key]={n:nn,t:Date.now()};
+}
+const missKeys=()=>Object.keys(state.miss).filter(k=>state.miss[k]&&state.miss[k].n>0).sort((a,b)=>state.miss[b].n-state.miss[a].n);
+
+/* ───────────── runtime capabilities (all optional) ───────────── */
+// window.claude is there before this script when the page runs inside Claude; elsewhere every feature stays off
+const use=n=>new Promise(res=>{let k=0;const go=()=>{if(window.claude&&typeof window.claude.use==='function')window.claude.use(n).then(res,()=>res(null));else if(++k>30)res(null);else setTimeout(go,100)};go()});
+let remote=null,rTimer=null,rBusy=false,rAgain=false;
+const SYNC_F=['kr','wd','done','miss','log','aud','gap','anc','pick'];
+function setSaveNote(where){const el=$('#saveNote');if(el)el.textContent=where==='account'?'Your progress syncs to your Claude account, so it follows you across devices.':'Your progress is saved in this browser.'}
+function mergeRemote(r){
+  r=migrate(r);if(!r)return false;let ch=false;
+  for(const f of ['kr','wd','done','miss','aud']){const src=r[f]||{};for(const k in src){const a=state[f][k],b=src[k];if(b&&(!a||(b.t||0)>(a.t||0))){state[f][k]=b;ch=true}}}
+  for(const f of ['gap','anc','pick']){const b=r[f];if(b&&(b.t||0)>((state[f]||{}).t||0)){state[f]=b;ch=true}}
+  for(const d in (r.log||{})){const src=r.log[d]||{},dst=state.log[d]||(state.log[d]={});
+    for(const dev in src){const b=src[dev]||{},a=dst[dev]||(dst[dev]={});for(const k in b)if(typeof b[k]==='number'&&(a[k]||0)<b[k]){a[k]=b[k];ch=true}}}
+  if(r.legacy&&!state.legacy){state.legacy=r.legacy;ch=true}
+  return ch;
+}
+const bodyOf=()=>{const o={v:3};SYNC_F.forEach(f=>o[f]=state[f]);if(state.legacy)o.legacy=state.legacy;return o};
+async function initRemote(){
+  const [db,user]=await Promise.all([use('db'),use('user')]);
+  if(!db||!user)return;
+  let id=null;try{id=await user.id()}catch(e){}
+  if(!id)return;
+  let ref;try{ref=db.doc('data/users/'+id+'/progress')}catch(e){return}
+  try{
+    const snap=await ref.get();
+    remote=ref;setSaveNote('account');
+    let before=null;
+    if(snap.exists){const d=snap.data()||{};before=JSON.stringify(d);if(mergeRemote(d)){saveLocal();if(typeof onRemoteChange==='function')onRemoteChange()}}
+    const empty=SYNC_F.every(f=>{const v=state[f];return !v||(typeof v==='object'&&!Object.keys(v).length)||(v.t===0)});
+    if(JSON.stringify(bodyOf())!==before&&!(before===null&&empty))queueRemote();
+  }catch(e){}
+}
+function queueRemote(){if(!remote)return;clearTimeout(rTimer);rTimer=setTimeout(flushRemote,1200)}
+async function flushRemote(){
+  if(!remote)return;
+  if(rBusy){rAgain=true;return}
+  rBusy=true;
+  try{await remote.set(bodyOf())}
+  catch(e){if(e&&(e.code==='invalid_argument'||e.code==='revoked'||e.code==='not_granted')){remote=null;setSaveNote('local')}}
+  rBusy=false;
+  if(rAgain){rAgain=false;flushRemote()}
+}
+
+// speech: Claude's voice where it reads Tamil, else a Tamil voice installed on the device
+let tts=null,ttsTa=false,bVoice=null,speech=null,ttsVoices=['buttery'];
+function decideSpeech(){speech=(tts&&ttsTa)?'tts':bVoice?'browser':tts?'tts':null;document.body.classList.toggle('no-speech',!speech)}
+async function initSpeech(){
+  try{
+    if('speechSynthesis' in window){
+      const pickV=()=>{const v=speechSynthesis.getVoices().find(v=>/^ta/i.test(v.lang));if(v&&!bVoice){bVoice=v;decideSpeech()}};
+      pickV();speechSynthesis.addEventListener&&speechSynthesis.addEventListener('voiceschanged',pickV);
+    }
+  }catch(e){}
+  tts=await use('tts');
+  if(tts){
+    const langs=tts.languages?await tts.languages().catch(()=>undefined):undefined;ttsTa=!langs||langs.some(l=>/^ta/i.test(l));
+    try{const v=tts.voices?await tts.voices():null;if(v&&v.length)ttsVoices=v}catch(e){}
+  }
+  decideSpeech();
+}
+const cleanSay=t=>String(t).replace(/\|/g,'').replace(/(^|\s)-|-(?=\s|$)/g,'$1').trim();
+function ttsFail(e){if(e&&(e.code==='not_granted'||e.code==='unavailable')){tts=null;speech=bVoice?'browser':null;document.body.classList.toggle('no-speech',!speech)}}
+// o.voice picks one of Claude's voices, so a sound can be heard in more than one (high-variability listening)
+function say(text,slow,o){
+  text=cleanSay(text);
+  if(!text||!speech)return;
+  const rate=slow?0.7:0.88;
+  if(speech==='tts')tts.speak(text,Object.assign({language:'ta',rate},o&&o.voice?{voice:o.voice}:{})).catch(ttsFail);
+  else{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.voice=bVoice;u.lang=bVoice.lang;u.rate=rate;speechSynthesis.speak(u)}catch(e){}}
+}
+// a run of lines read as one reading; onLine(i) as each starts, onEnd() at the end
+let sayRun=0;
+function sayLines(lines,onLine,onEnd){
+  lines=lines.map(cleanSay).filter(Boolean);if(!lines.length||!speech)return false;
+  const run=++sayRun;
+  if(speech==='tts'){
+    let off=null;try{off=tts.onLine?tts.onLine(e=>{if(run===sayRun&&onLine)onLine(e.line)}):null}catch(e){}
+    tts.speak(lines.map(t=>({text:t,language:'ta'})),{language:'ta',rate:0.85}).then(()=>{if(run===sayRun&&onEnd)onEnd()},e=>{ttsFail(e);if(run===sayRun&&onEnd)onEnd()}).finally(()=>{if(off)off()});
+  }else{
+    try{speechSynthesis.cancel();lines.forEach((t,i)=>{const u=new SpeechSynthesisUtterance(t);u.voice=bVoice;u.lang=bVoice.lang;u.rate=0.85;u.onstart=()=>{if(run===sayRun&&onLine)onLine(i)};if(i===lines.length-1)u.onend=()=>{if(run===sayRun&&onEnd)onEnd()};speechSynthesis.speak(u)})}catch(e){}
+  }
+  return true;
+}
+function stopSay(){sayRun++;try{if(speech==='tts'&&tts)tts.stop().catch(()=>{});else if(speech==='browser')speechSynthesis.cancel()}catch(e){}}
+
+let sample=null,dict=null,dictTa=true;
+use('sample').then(s=>{sample=s;document.body.classList.toggle('has-ask',!!s)});
+use('dictation').then(d=>{dict=d;document.body.classList.toggle('has-dict',!!d)});
+const aiOn=()=>!!sample&&!prefs.aiFree;
+
+// quiet sounds, synthesised so nothing has to load; only ever played after a tap
+let actx=null;
+function tone(seq){
+  if(!prefs.sfx)return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    const t0=actx.currentTime+.01;
+    for(const [f,st,du,type,vol] of seq){
+      const o=actx.createOscillator(),g=actx.createGain();o.type=type||'sine';o.frequency.value=f;
+      g.gain.setValueAtTime(0,t0+st);g.gain.linearRampToValueAtTime(vol||.08,t0+st+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+st+du);
+      o.connect(g);g.connect(actx.destination);o.start(t0+st);o.stop(t0+st+du+.03);
+    }
+  }catch(e){}
+}
+const SFX={
+  ok:()=>tone([[660,0,.14,'sine',.07],[880,.1,.24,'sine',.06]]),
+  bad:()=>tone([[330,0,.28,'sine',.06]]),
+  bell:()=>tone([[528,0,2.2,'sine',.07],[1056,0,1.4,'sine',.025],[792,.02,1.8,'sine',.02]]),
+  tap:()=>tone([[520,0,.05,'sine',.03]])
+};
