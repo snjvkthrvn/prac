@@ -1,11 +1,12 @@
 {
-  "source": "tk120404/thirukkural (data/thirukkural.json + data/pope.json at generation time)",
+  "source": "tk120404/thirukkural (thirukkural.json and detail.json)",
   "license": "Apache License 2.0 (Tamil text/chapter names); Pope 1886 and Drew/Lazarus prose are public domain",
   "generated": "src/kural-data.js via tools/kural_data.py",
   "rows": 1330,
+  "hashLineEndings": "CRLF",
   "sha256": {
     "src/kural-data.js": "DB6A44C2052B2231ABE95A44EA8FA2FDFD654FDE20FA2F9EB940FB227831714E",
     "src/kurals.js": "6C8F4E8BFDFD3E3FC04AA62ACC1D816D0680838958FB4263274D97D945DEB398"
   },
-  "note": "Regenerate only from the two data/ files above, then update these hashes in the same commit. Seer overrides in src/library.js come from uraikal 0.3.0 alakidu (see tools/kural_seer.py). Fonts are self-hosted (src/fonts.css via tools/fetch_fonts.py), so the page works fully offline; a service worker is not installable from a single-file build."
+  "note": "The original SHA-256 values use UTF-8 and CRLF. tests/check.mjs normalizes line endings before comparing them. Review any changes to the text before updating the pins. Seer overrides in src/library.js come from uraikal 0.3.0 alakidu (see tools/kural_seer.py)."
 }

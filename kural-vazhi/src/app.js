@@ -367,13 +367,13 @@ function renderRecord(){
       <div class="set-row"><div><b>Theme</b><p class="muted small">Auto follows your device.</p></div><div class="seg" role="group" aria-label="Theme">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,l])=>`<button type="button" data-theme="${k}" aria-pressed="${(prefs.theme||'auto')===k}">${l}</button>`).join('')}</div></div>
       ${tog('setHide','hideEn','Try before translations','In chapter pages, English stays hidden until you ask for it.')}
       ${tog('setTaOnly','taOnly','Tamil-only kurals','Hide English couplet translations in reading and practice. Instructions and word notes stay bilingual.')}
-      ${tog('setAi','aiFree','No Claude','Turns off every Claude feature, for bare-metal practice. Audits are always without Claude.')}
+      ${tog('setAi','aiFree','Study without Claude','Turn off Claude tutoring, voice and dictation. Account sync, when available, stays on.')}
       ${tog('setSfx','sfx','Sounds','A soft tone for answers and a bell at the start and end of rest.')}
       ${tog('setAuto','auto','Play Tamil automatically','When a voice is available.')}
       <div class="set-row"><div><b>Backup</b><p class="muted small">Includes your progress, words and bookmarks. Your written readings and settings stay on this device.</p></div>
         <div class="actions"><button type="button" class="btn" data-act="export">Download backup</button><button type="button" class="btn ghost" data-act="restore">Restore…</button><input id="impFile" type="file" accept=".json,application/json" hidden></div></div>
       <div id="restoreReview" tabindex="-1" role="status">${restorePreview()}</div>
-      <div class="set-row"><div><b>Reset progress</b><p class="muted small">Clears kurals, words, sittings and audits${remote?' on every device':' in this browser'}.</p></div>
+      <div class="set-row"><div><b>Reset progress</b><p class="muted small">Clears kurals, bookmarks, words, sittings and audits${remote?' on synced devices':' in this browser'}. Also erases written readings on this device.</p></div>
         <div class="actions">${resetAsk?`<span class="small">Erase everything?</span><button type="button" class="btn danger" data-act="reset-yes">Erase</button><button type="button" class="btn ghost" data-act="reset-no">Keep it</button>`:`<button type="button" class="btn ghost" data-act="reset">Reset…</button>`}</div></div>
     </div></section>`;
 }

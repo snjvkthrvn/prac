@@ -1,80 +1,119 @@
 # prac
-practice for learning
 
 ## Kural Vazhi (குறள் வழி)
 
-Tamil through the Thirukkural, and nothing else, taught with Swami Vivekananda's method of learning
-and the modern calibrations described in *Swami Vivekananda's Method of Learning: A Ground-Up Blueprint*:
-build the instrument (body, breath, attention) first, then let knowledge be uncovered rather than poured in.
+Learn Tamil through the 1,330 couplets of the Thirukkural. Open
+[kural-vazhi/index.html](kural-vazhi/index.html) in a modern browser.
+The text, lessons, scripts and fonts are all in the file. No server or installation is needed.
 
-- **Sit**: one sitting a day, in three lengths (short, standard, or the full 90-minute protocol):
-  settle with slow breathing (in 4, out 6, or Vivekananda's 4-8-4) → gather in (phone away, one written
-  target) → a timed focus block on one idea, with a *Back* button for each return from a wandering mind and
-  a moment of reflection every 15 minutes → a closed-book teach-back → stop cleanly and rest with no input.
-  Whatever the teach-back shows you missed opens the next sitting.
-- **Hear, test, live with it**: every kural goes through Shravana (listen, shadow it aloud five or six times),
-  Manana (guess its meaning before any translation, rebuild it from memory, check) and Nididhyasana
-  (spaced recall at 1, 2, 4, 8, 16 days and beyond). Five spaced recalls make it *assimilated*.
-- **Path**, in four stages: 1 · the sounds of the script, all with Kural words, including the pairs Tamil keeps
-  apart (ல ள ழ, ர ற, long and short) heard in more than one voice; 2 · twenty-four worked kurals whose
-  explanations fade (fully worked, then half, then try first), with six lessons on the twenty-four grammatical
-  patterns that recur most in the Kural, counted in the text; 3 · the whole Kural, one anchor chapter at a
-  time, suggested by how familiar its words are; 4 · direct meaning: Tamil only, and fluency rounds.
-- **Four strands**: time is tracked as meaning-focused input, language-focused study, output and fluency,
-  and each plan leans toward the strand that is behind this week.
-- **Kural**: all 1,330 kurals, chapter pages with translations hidden until you have tried, a page per kural
-  (try first, Claude's word-by-word breakdown only after your own reading, keep words with your own gloss),
-  and search by number, Tamil, a reading in English letters, or English.
-- **Words**: your own glossed words in spaced review, the recurring patterns, and a family explorer that shows
-  every foot of the Kural beginning with a given root.
-- **Claude as friction, not a crutch**: it questions your reading instead of translating, gives prompts instead
-  of corrections, explains a wrong answer only after you have answered, and can be switched off entirely.
-- **Audits** every four weeks, unaided: recall kurals from their meaning, read an unseen chapter and mark what
-  you do not know, explain one kural without notes. Gaps pause new material for a week.
-- **Record**: sittings, focused hours, returns per sitting, kurals by phase, the strands, audits, settings.
-  No XP, streaks or badges. Stored in localStorage and synced to your Claude account when opened as an artifact;
-  where Claude offers Tamil dictation, recitations can be spoken instead of typed.
+### Start studying
 
-### Working on it
+- **New to Tamil?** Open **Sit** and choose **Study just this lesson**. Select a vowel to see how
+  it sounds and a word from the Kural. Use the reading guide or listen if your device has a Tamil voice.
+- **Already reading Tamil?** Choose **Start with worked kurals**. Use **Path** to pick a lesson,
+  undo a skip or go straight to a chapter. You can also choose a familiar couplet for your next sitting.
+- **Coming back?** **Sit** shows due reviews, your next lesson and a link to the last couplet you opened.
+  Choose **Review now** for a short recall session.
+- **Looking for a verse?** In **Kural**, try `391`, `௩௯௧`, `கல்வி`, `karka` or `learning`.
+  Use **Save** to bookmark a couplet. Combine **Saved** with a search or a learning phase.
+- **Building a vocabulary?** Mark unfamiliar words as you read, then give them meanings in **Words**.
+  You can edit a meaning or undo a removal on the same page without losing the review schedule.
 
-The page is built from `kural-vazhi/src/`. Edit those files, then run `python3 kural-vazhi/build.py`
-to regenerate `kural-vazhi/index.html` (a single self-contained file).
+In a multiple-choice exercise, press a number or use the arrow keys to choose an answer.
+Tab to **Check** and press Enter. Escape opens the exit dialog. Escape again returns to the lesson.
 
-| File | Holds |
+### How the course works
+
+The sitting follows *Swami Vivekananda's Method of Learning: A Ground-Up Blueprint*.
+Choose a **Short** (about 35 minutes), **Standard** (55 minutes) or **Deep** (90 minutes)
+sitting. Settle, set a target, focus on a lesson, teach it back from memory and rest.
+Use **Back** to mark a return to the target when your attention wanders. A gap you identify
+in the teach-back comes up again in your next sitting.
+
+**Path** has four stages.
+
+1. Five sound lessons cover the script, vowel length and contrasts such as ல, ள and ழ.
+   The pronunciation lab adds beat drills and self-recording.
+2. Twenty-four worked kurals gradually leave more of the interpretation to you.
+   Six pattern lessons cover 20 recurring grammatical patterns.
+3. Choose an anchor chapter and study the whole Kural one couplet at a time.
+4. Practise direct meaning and fluency. **Record → Tamil-only kurals** hides English couplet
+   translations. Instructions and vocabulary notes remain bilingual.
+
+Each kural moves through listening (*Shravana*), testing (*Manana*) and spaced recall
+(*Nididhyasana*). Five successful spaced recalls at increasing intervals of 1, 2, 4, 8 and
+16 days bring a kural to **Assimilated**. Practising early leaves the scheduled review in place.
+
+**Record** shows focused time, returns to the target and the balance of input, study,
+output and fluency. A four-week audit checks recall, reading and explanation without tutoring.
+An audit that finds gaps pauses new material for a week. You can lift the pause in **Record**.
+
+### Saving and moving your work
+
+Progress is stored in the browser. Keep opening the same file in the same browser profile.
+Before moving the file, switching browsers or clearing browser data, choose **Record → Download backup**.
+Use **Restore** to preview the file and confirm replacement. Restore replaces current progress,
+including any synced copy, so download a backup of the current version first if you need both.
+
+- Backups include progress, saved words, bookmarks, schedules, sittings and audits.
+  Current-course written readings and settings stay in the browser. Unsubmitted drafts last only in the open tab.
+- When the earlier everyday-Tamil course is migrated, its record is kept under `legacy`
+  and a local copy is saved as `kural-vazhi:v2-backup`. That legacy record can be part of a backup.
+- The pronunciation lab keeps each recording on the device for the current word. You can skip recording
+  and rate your own pronunciation. Without a Tamil voice, use the visual cues and read aloud.
+- In a Claude artifact, the host may also provide account sync, tutoring, voice or dictation.
+  Dictation sends audio to Claude. **Study without Claude** turns off the AI study features.
+  Account sync is separate. The standalone file works offline.
+
+### Development
+
+Edit `kural-vazhi/src/` and rebuild the single HTML file. Run the following from the repository root.
+
+```sh
+uv run --no-cache --offline kural-vazhi/build.py
+uv run --no-cache --offline kural-vazhi/build.py --check
+node kural-vazhi/tests/check.mjs
+node kural-vazhi/tests/smoke.mjs
+node kural-vazhi/tests/course.mjs
+```
+
+The builder uses the Python 3 standard library. You can also run it with `python3`.
+Commit the regenerated `index.html` alongside source changes. The tests use Node.js 22+
+without npm packages. The browser tests need Chrome. Set `CHROME` to the executable path
+to use a different installation. They run one temporary profile at a time with a simulated
+microphone and remove that profile on exit.
+
+| File under `kural-vazhi/` | Purpose |
 |---|---|
-| `src/kurals.js` | the 20 worked kurals: words, glosses, grammar, today's Tamil |
-| `src/kural-data.js` | all 1,330 kurals (generated by `tools/kural_data.py`; do not edit by hand) |
-| `src/core.js` | progress model, migration, sync, speech, dictation, sounds |
-| `src/method.js` | assimilation phases, spaced review, the word deck, patterns, stages, strands, the sitting planner, audits |
-| `src/sounds.js` | Stage 1: the sounds of the Kural, plus the Pronunciation Lab (beat drills, ல→ள→ழ ladder, local self-recording) |
-| `src/library.js` | the Kural tab: chapters, kural pages, search, Kural questions, Claude prompts |
-| `src/kural-page.js` | the worked-kural page and its questions |
-| `src/player.js` | the player: questions, checking by sound, retries |
-| `src/sitting.js` | the sitting protocol and its screens, quick study, review, the audit |
-| `src/letters.js` | the script chart |
-| `src/app.js` | pages (Sit, Path, Words, Record, Method), routing, events |
-| `tests/check.mjs` | focused regression checks (`node tests/check.mjs` from `kural-vazhi/`) |
+| `src/shell.html`, `src/style.css`, `src/app.css`, `src/fonts.css` | Page structure, layout, themes and embedded type |
+| `src/tamil.js`, `src/letters.js` | Tamil text handling, reading guides and script chart |
+| `src/kurals.js`, `src/kural-page.js` | Worked lessons, word notes, grammar and questions |
+| `src/kural-data.js`, `src/library.js` | Generated corpus, chapter navigation, search and bookmarks |
+| `src/core.js`, `src/progress.js` | Progress records, migration, storage, validation, backup, sync and optional host features |
+| `src/method.js`, `src/sounds.js` | Review schedule, stages, planning, sound lessons and pronunciation drills |
+| `src/player.js`, `src/sitting.js` | Exercise controls, answer checking, timers, teach-back and audit |
+| `src/app.js` | Navigation, study plan, word deck, record and settings |
+| `tests/check.mjs` | Corpus fingerprints, generated exercises, scheduling and progress tests |
+| `tests/browser.mjs`, `tests/smoke.mjs` | Chrome driver and interactive checks including storage failures and two tabs |
+| `tests/course.mjs` | Narrow-screen checks for every chapter and couplet, plus a complete pass through the path and audit |
 
-`tools/kural_data.py` regenerates `src/kural-data.js` from `thirukkural.json` + `pope.json` in a `data/` folder (tk120404/thirukkural, Apache License 2.0); hashes are pinned in `tools/corpus.json`. Metrical feet use space-split tokens except where a sourced edition is entered in `SEER_OVERRIDES` (see `tools/seer_overrides.example.json` — do not guess entries). `python3 build.py --check` fails if `index.html` is out of sync with `src/`. Progress can be backed up and restored from the Record page.
-| `src/style.css`, `src/app.css` | styles |
+### Text and fonts
 
-Progress saved by the earlier version of the app (the everyday-Tamil course) is migrated on first load:
-kurals, worked lessons and kept words carry over, and the old record is kept untouched under `legacy`
-(and in the browser as `kural-vazhi:v2-backup`).
+The existing corpus comes from [tk120404/thirukkural](https://github.com/tk120404/thirukkural)
+(Apache License 2.0), as packaged in `@crrajaguru/thirukkural` 0.1.4. It includes the Tamil
+text and chapter names, G. U. Pope's English verse (1886) and the English prose by
+W. H. Drew (1840, kurals 1–630) and John Lazarus (1885, kurals 631–1330).
+The generator repairs encoding, spacing and title errors. It omits the modern translation
+and the three modern Tamil commentaries. The worked lessons use their own checked text.
 
-### Where the full Kural text comes from
+The inputs are only needed to regenerate the corpus. The generator accepts the two source JSON
+files and an output path, in this order.
 
-`src/kural-data.js` is generated from the open [tk120404/thirukkural](https://github.com/tk120404/thirukkural)
-data set (Apache License 2.0), as packaged on npm in `@crrajaguru/thirukkural` 0.1.4:
-
+```sh
+python3 -I kural-vazhi/tools/kural_data.py thirukkural.json detail.json kural-vazhi/src/kural-data.js
 ```
-python3 -I kural-vazhi/tools/kural_data.py <thirukkural.json> <detail.json> kural-vazhi/src/kural-data.js
-```
 
-Only public-domain material is kept: the Tamil text, the chapter names, G. U. Pope's English verse
-translation (1886) and the English prose translation by W. H. Drew (1840, kurals 1–630) and John Lazarus
-(1885, kurals 631–1330). The data set's modern translation and its three modern Tamil commentaries are
-left out. The script repairs the data set's encoding faults (a stray code point used for the vowel sign ி,
-one legacy-font ordering fault, one duplicated syllable, spaces inside 15 words, one misplaced verse line
-and a few typos in English titles) and changes nothing else. Its Tamil text matches the hand-checked
-lesson kurals word for word, apart from four spacing and spelling variants found in printed editions.
+Review changes before updating the hashes in `tools/corpus.json`. The original fingerprints use
+UTF-8 with CRLF line endings. `tests/check.mjs` normalizes line endings before comparing the text.
+The ten metrical exceptions in `src/library.js` come from `uraikal` 0.3.0 via `tools/kural_seer.py`.
+`tools/fetch_fonts.py` generates the embedded font data. Neither tool is needed to build or use the app.

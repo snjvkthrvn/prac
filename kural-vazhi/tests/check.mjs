@@ -1,4 +1,5 @@
-// Focused regression checks for the audit fixes. Run: node tests/check.mjs (from kural-vazhi/)
+// Offline checks of the corpus, practice questions, planner and saved progress.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -34,6 +35,15 @@ ok('spoken எழுத்தெல்லாம் has no thth', !run(`spokenWor
 eq('spoken மரபினார் voices ப', run(`spokenWord('மரபினார்')`), 'marabinaar');
 eq('spoken படும் keeps initial p', run(`spokenWord('படும்')`).startsWith('p'), true);
 
+// The pinned inputs were hashed on Windows. A checkout with LF should
+// verify the same text without changing either original fingerprint.
+const corpus = JSON.parse(readFileSync(new URL('../tools/corpus.json', import.meta.url), 'utf8'));
+for (const [file, expected] of Object.entries(corpus.sha256)) {
+  const text = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  const eol = corpus.hashLineEndings === 'CRLF' ? '\r\n' : '\n';
+  const hash = createHash('sha256').update(text.replace(/\r?\n/g, eol)).digest('hex').toUpperCase();
+  eq('pinned text of ' + file, hash, expected);
+}
 // corpus shape
 eq('KT rows', run(`KT.split('\\n').length`), 1330);
 ok('KT rows all 5 fields', run(`KT.split('\\n').every(r => r.split('|').length === 5)`));
