@@ -129,7 +129,8 @@ function renderSit(){
       ${planListHTML(plan)}
     </details>
   </section>
-  ${first?`<p class="starting-point">Already read Tamil? <button type="button" class="linkbtn" data-welcome="read">Start with worked kurals</button></p>`:''}
+  ${plan.pearl===state.pick?`<p class="starting-point">You chose this lesson. <button type="button" class="linkbtn" data-auto-lesson>Return to the suggested lesson</button></p>`:
+    first?`<p class="starting-point">Already read Tamil? <button type="button" class="linkbtn" data-welcome="read">Start with worked kurals</button></p>`:''}
   <div class="sit-below">
     <section><h2>More practice</h2>
       ${due?'':nextReviewNote()}
@@ -145,9 +146,9 @@ function renderSit(){
 }
 
 /* ───────────── Path: four stages ───────────── */
-function nodeRow(x){
+function nodeRow(x,nextId){
   const P=x.kind==='worked'?{kind:'worked',n:x.n,id:x.id}:x.kind==='pattern'?{kind:'pattern',id:x.id}:{kind:'sound',id:x.id};
-  const done=nodeDone(x.id),skip=(state.done[x.id]||{}).skip,next=nextPearl()?.id===P.id,I=pearlInfo(P);
+  const done=nodeDone(x.id),skip=(state.done[x.id]||{}).skip,next=nextId===P.id,I=pearlInfo(P);
   const desc=x.kind==='sound'?SOUND_LESSONS.find(s=>s.id===x.id).d:x.kind==='pattern'?PLESSONS.find(p=>p.id===x.id).ids.map(id=>PBY[id].form).join('   '):esc(chapterAt(Math.ceil(x.n/10)).ta)+' · '+fadeLabel(fadeOf(x.n));
   const ic=x.kind==='sound'?`<span class="b-letter" lang="ta">அ</span>`:x.kind==='pattern'?ICON.star:ICON.leaf;
   return `<li class="pnode2${done?' done':''}${next?' next':''}"><span class="pn-ic">${done?ICON.check:ic}</span>
@@ -155,8 +156,12 @@ function nodeRow(x){
     <span class="pn-acts"><button type="button" class="btn small" data-study='${esc(JSON.stringify(P))}'>Study now</button>${!done&&!next?`<button type="button" class="btn small ghost" data-pick='${esc(JSON.stringify(P))}'>Make next</button>`:''}</span></li>`;
 }
 // a finished stage folds its lessons away; they stay one tap from review
-const nodesHTML=(xs,folded)=>folded?`<details class="stg-more"><summary>All ${xs.length} lessons, to study again</summary><ol class="pnodes">${xs.map(nodeRow).join('')}</ol></details>`:`<ol class="pnodes">${xs.map(nodeRow).join('')}</ol>`;
 function renderPath(){
+  const nextId=nextPearl()?.id;
+  const nodesHTML=(xs,folded)=>{
+    const list=`<ol class="pnodes">${xs.map(x=>nodeRow(x,nextId)).join('')}</ol>`;
+    return folded?`<details class="stg-more"><summary>All ${xs.length} lessons, to study again</summary>${list}</details>`:list;
+  };
   const st=curStage(),known=kKnown().length,s1=SOUND_LESSONS.filter(s=>nodeDone(s.id)).length,s2=S2_SEQ.filter(x=>nodeDone(x.id)).length,c=ancCh();
   const head=(S,status,extra)=>`<div class="stg-h"><span class="stg-n">${S.n}</span><div><p class="eyebrow">Stage ${S.n} · ${ta(S.ta)} · ${esc(S.lever)}</p><h2>${esc(S.title)}</h2></div><span class="stg-st muted small">${status}</span></div><p class="stg-why">${esc(S.why)}</p>${extra||''}`;
   app.innerHTML=`
@@ -480,8 +485,9 @@ document.addEventListener('click',e=>{
   }
   const st=t.closest('[data-study]');if(st){const P=pearlFrom(st.dataset.study);if(P)startQuick(P);return}
   const pk=t.closest('[data-pick]');if(pk){const P=pearlFrom(pk.dataset.pick);if(P){pickPearl(P);toast('That is the next sitting\'s pearl.');rerender()}return}
-  const sk=t.closest('[data-skip]');if(sk){skipStage(+sk.dataset.skip,true);persist();rerender();return}
-  const us=t.closest('[data-unskip]');if(us){skipStage(+us.dataset.unskip,false);persist();rerender();return}
+  if(t.closest('[data-auto-lesson]')){pickPearl(null);rerender();$('[data-study]')?.focus();return}
+  const sk=t.closest('[data-skip]');if(sk){skipStage(+sk.dataset.skip,true);rerender();return}
+  const us=t.closest('[data-unskip]');if(us){skipStage(+us.dataset.unskip,false);rerender();return}
   const an=t.closest('[data-anchor]');if(an){setAnchor(+an.dataset.anchor);toast(`Chapter ${an.dataset.anchor} is your anchor. Each sitting takes its next kural.`);rerender();return}
   const rc=t.closest('[data-readch]');if(rc)return startRead(+rc.dataset.readch);
   const cs=t.closest('[data-chstudy]');if(cs)return startChapterStudy(+cs.dataset.chstudy);

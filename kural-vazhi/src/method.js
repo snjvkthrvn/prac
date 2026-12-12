@@ -170,7 +170,13 @@ const s4Open=()=>kKnown().length>=20;
 function curStage(){return !s1Done()?1:!s2Done()?2:s4Open()?4:3}
 function skipStage(n,on){
   const ids=n===1?SOUND_LESSONS.map(s=>s.id):S2_SEQ.map(x=>x.id);
-  ids.forEach(id=>{if(on){if(!nodeDone(id))markNode(id,true,{skip:1})}else if((state.done[id]||{}).skip)markNode(id,false,{skip:0})});
+  const t=Date.now();
+  for(const id of ids){
+    if(on&&!nodeDone(id))state.done[id]={on:true,t,skip:1};
+    else if(!on&&state.done[id]?.skip)state.done[id]={on:false,t};
+  }
+  if(on&&ids.includes(state.pick.id))state.pick={t};
+  persist();
 }
 
 /* ───────────── the anchor chapter ───────────── */
@@ -200,7 +206,7 @@ function suggestAnchors(k){
 function pearlDone(p){return !p||(p.kind==='kural'?kp(p.n)>=2:nodeDone(p.id))}
 function nextPearl(){
   if(auditHold())return null;
-  const pk=state.pick;if(pk&&pk.kind&&!pearlDone(pk))return pk;
+  const pk=state.pick;if(pk.kind&&(pk.repeat||!pearlDone(pk)))return pk;
   const s=SOUND_LESSONS.find(x=>!nodeDone(x.id));if(s)return{kind:'sound',id:s.id};
   const w=S2_SEQ.find(x=>!nodeDone(x.id));if(w)return w.kind==='worked'?{kind:'worked',n:w.n,id:w.id}:{kind:'pattern',id:w.id};
   let c=ancCh();if(!c||chTested(c)>=10){const s2=suggestAnchors(1)[0];c=s2?s2.c:0}
@@ -208,7 +214,11 @@ function nextPearl(){
   const n=chKurals(c).find(x=>kp(x)<2);
   return n?(BY_N[n]&&!nodeDone('k'+n)?{kind:'worked',n,id:'k'+n,c}:{kind:'kural',n,c}):null;
 }
-function pickPearl(p){state.pick=Object.assign({},p,{t:Date.now()});persist()}
+function pickPearl(p){
+  const t=Date.now();
+  state.pick=p?{...p,repeat:pearlDone(p),t}:{t};
+  persist();
+}
 function pearlInfo(p){
   if(!p)return null;
   if(p.kind==='sound'){const L=SOUND_LESSONS.find(x=>x.id===p.id);return{eyebrow:'Sound · '+L.ta,title:L.title,stage:1}}

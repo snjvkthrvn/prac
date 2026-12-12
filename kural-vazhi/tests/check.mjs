@@ -131,6 +131,18 @@ now = run('kOf(1).d');
 run(`kReview(1, true);`);
 ok('assimilated after 5 spaced recalls', run(`kAssim(1) && kStage(1) === 4`));
 eq('only scheduled recalls count', run('kOf(1).r'), 5);
+run('pickPearl({kind:"kural",n:1,c:1})');
+eq('an explicit choice can revisit a known kural',run('nextPearl().n'),1);
+run('SES={kind:"study",kseen:{},str:{},w:0};applyRun()');
+eq('quitting before studying keeps a repeat on the plan',run('nextPearl().n'),1);
+run('SES={bad:0,redeemed:0};runMark({m:"pearl",p:state.pick})');
+eq('successful practice consumes the choice',run('nextPearl().id'),'s1');
+run('skipStage(1,true);runMark({m:"pearl",p:{kind:"sound",id:"s2"}});skipStage(1,false)');
+ok('undoing a skip keeps lessons actually studied',run('!nodeDone("s1")&&nodeDone("s2")&&!state.done.s2.skip'));
+run(`SES={kind:"sitting",focusStart:Date.now()-1000,focusEnd:Date.now()+1000,plan:{lens:{focus:15}},
+  queue:[{t:"mark",m:"pearl",p:{kind:"sound",id:"s1"}},{t:"mark",m:"teach"}],i:0,bad:0,redeemed:0,timeUp:true};
+  sitHook()`);
+ok('a last answer on the timer boundary earns completion',run('nodeDone("s1") && SES.i===1'));
 
 // A missed due question must come back in the same review, before results
 // are saved. An immediate retry isn't a successful unaided recall.

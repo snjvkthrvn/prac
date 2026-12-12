@@ -3422,7 +3422,13 @@ const s4Open=()=>kKnown().length>=20;
 function curStage(){return !s1Done()?1:!s2Done()?2:s4Open()?4:3}
 function skipStage(n,on){
   const ids=n===1?SOUND_LESSONS.map(s=>s.id):S2_SEQ.map(x=>x.id);
-  ids.forEach(id=>{if(on){if(!nodeDone(id))markNode(id,true,{skip:1})}else if((state.done[id]||{}).skip)markNode(id,false,{skip:0})});
+  const t=Date.now();
+  for(const id of ids){
+    if(on&&!nodeDone(id))state.done[id]={on:true,t,skip:1};
+    else if(!on&&state.done[id]?.skip)state.done[id]={on:false,t};
+  }
+  if(on&&ids.includes(state.pick.id))state.pick={t};
+  persist();
 }
 
 /* ───────────── the anchor chapter ───────────── */
@@ -3452,7 +3458,7 @@ function suggestAnchors(k){
 function pearlDone(p){return !p||(p.kind==='kural'?kp(p.n)>=2:nodeDone(p.id))}
 function nextPearl(){
   if(auditHold())return null;
-  const pk=state.pick;if(pk&&pk.kind&&!pearlDone(pk))return pk;
+  const pk=state.pick;if(pk.kind&&(pk.repeat||!pearlDone(pk)))return pk;
   const s=SOUND_LESSONS.find(x=>!nodeDone(x.id));if(s)return{kind:'sound',id:s.id};
   const w=S2_SEQ.find(x=>!nodeDone(x.id));if(w)return w.kind==='worked'?{kind:'worked',n:w.n,id:w.id}:{kind:'pattern',id:w.id};
   let c=ancCh();if(!c||chTested(c)>=10){const s2=suggestAnchors(1)[0];c=s2?s2.c:0}
@@ -3460,7 +3466,11 @@ function nextPearl(){
   const n=chKurals(c).find(x=>kp(x)<2);
   return n?(BY_N[n]&&!nodeDone('k'+n)?{kind:'worked',n,id:'k'+n,c}:{kind:'kural',n,c}):null;
 }
-function pickPearl(p){state.pick=Object.assign({},p,{t:Date.now()});persist()}
+function pickPearl(p){
+  const t=Date.now();
+  state.pick=p?{...p,repeat:pearlDone(p),t}:{t};
+  persist();
+}
 function pearlInfo(p){
   if(!p)return null;
   if(p.kind==='sound'){const L=SOUND_LESSONS.find(x=>x.id===p.id);return{eyebrow:'Sound · '+L.ta,title:L.title,stage:1}}
@@ -4964,7 +4974,7 @@ function planListHTML(plan){
 function startSitting(lenKey,preview){
   closeSheet&&closeSheet();
   const plan=preview||planSitting(lenKey||prefs.len),q=[{t:'breath',min:plan.lens.breath},{t:'gather'}];
-  if(plan.pearl&&plan.pearl.kind==='kural'&&plan.pearl.c&&plan.pearl.c!==ancCh())setAnchor(plan.pearl.c);
+  if(plan.pearl!==state.pick&&plan.pearl?.kind==='kural'&&plan.pearl.c&&plan.pearl.c!==ancCh())setAnchor(plan.pearl.c);
   plan.items.forEach(it=>q.push(...itemQueue(it)));
   q.push({t:'mark',m:'teach'},{t:'rest',min:plan.lens.rest},{t:'summary'});
   startRun({kind:'sitting',plan,target:plan.target,queue:q,revK:plan.items.filter(i=>i.kind==='review').flatMap(i=>i.ks)});
@@ -5021,6 +5031,10 @@ function wander(){
 // after each screen: stop the focus block when time is up; every 15 minutes, a moment of reflection
 function sitHook(){
   if(!inFocus())return false;
+  // The final answer may land on the time boundary. Apply its completion
+  // before skipping optional items or inserting a reflection break.
+  while(SES.queue[SES.i]?.t==='mark'&&SES.queue[SES.i].m==='pearl')runMark(SES.queue[SES.i++]);
+  if(!SES.timeUp&&Date.now()>=SES.focusEnd)tick();
   const tIdx=SES.queue.findIndex((x,j)=>j>=SES.i&&x.t==='mark'&&x.m==='teach');
   if(tIdx<0)return false;
   if(SES.timeUp&&SES.i<tIdx){SES.total-=SES.queue.slice(SES.i,tIdx).filter(x=>x.t!=='mark').length;SES.i=tIdx;showEx();return true}
@@ -5036,7 +5050,8 @@ function runMark(e){
     const failedWorked=P.kind==='worked'&&SES.kmap&&SES.kmap[P.n]&&!Object.values(SES.kmap[P.n]).every(Boolean);
     const failedRun=SES.bad-SES.redeemed>(SES.priorMisses||0);
     if(failedWorked||failedRun){SES.pearlFailed=P;persist();return}
-    if(P.kind==='sound'||P.kind==='pattern'||P.kind==='worked')markNode(P.id||('k'+P.n),true);
+    if(state.pick.kind&&pearlKey(state.pick)===pearlKey(P))state.pick={t:Date.now()};
+    if(P.kind==='sound'||P.kind==='pattern'||P.kind==='worked')markNode(P.id||('k'+P.n),true,{skip:0});
     if(P.kind==='pattern'){const PL=PLESSONS.find(x=>x.id===P.id);PL.ids.forEach(id=>{const T=PBY[id];if(!state.wd['p:'+id]||state.wd['p:'+id].x)state.wd['p:'+id]={ta:T.form,g:T.gist,pat:id,b:0,d:Date.now()+DAY,t:Date.now()}})}
     if(P.kind==='sound'&&P.id==='s5')kHeard(1);
     SES.pearlDone=P;persist();
@@ -5060,7 +5075,7 @@ function applyRun(){
     kReview(+k,R.kseen[k]);
   }
   if(R.smap)for(const sid in R.smap){const v=R.smap[sid];soundReview(sid,v.filter(Boolean).length>=Math.ceil(v.length/2))}
-  if(state.pick&&state.pick.kind&&pearlDone(state.pick))state.pick={t:now};
+  if(state.pick.kind&&!state.pick.repeat&&pearlDone(state.pick))state.pick={t:now};
   if(R.kind==='sitting'&&R.teachRes&&R.teachRes.length){const key=it=>it.kind==='kural'||it.kind==='worked'?'k'+it.n:it.id;
     const retested=new Set(R.teachRes.map(x=>key(x.it))),kept=gaps().filter(g=>!retested.has(key(g)));
     setGaps([...kept,...R.teachRes.filter(x=>x.gap).map(x=>x.it)])}
@@ -5469,6 +5484,7 @@ SCREENS.summary={
     return `<div class="sum">${kolamSVG()}<h2 class="end-h">${R.kind==='sitting'?'Sitting complete':'Done'}</h2><p class="end-ta" lang="ta">${R.kind==='sitting'?'அமர்வு நிறைந்தது':'நிறைவு'}</p>
     <div class="sum-stats"><div><b class="tnum">${mins}</b><span>minutes of focus</span></div><div><b class="tnum">${R.ok}</b><span>answers right</span></div>${R.kind==='sitting'?`<div><b class="tnum">${R.w}</b><span>returns to the target</span></div>`:''}</div>
     ${P?`<p class="sum-p">${ICON.pearl} <span>Finished: <b>${esc(pearlInfo(P).title)}</b></span></p>`:''}
+    ${R.pendingPearl?`<p class="sum-p">You reached the end of the focus block. Pick up ${esc(pearlInfo(R.pendingPearl).title)} next time.</p>`:''}
     ${R.pearlFailed?`<p class="sum-p">${ICON.lock} <span>Not finished yet: <b>${esc(pearlInfo(R.pearlFailed).title)}</b> — some answers still need work, so it stays on your path for next time.</span></p>`:''}
     ${R.kind==='sitting'&&R.w?`<p class="muted small">Every return from a wandering mind is a repetition of the real exercise.</p>`:''}
     ${strandBarsHTML(R.str,'This sitting by strand')}
@@ -5779,7 +5795,8 @@ function renderSit(){
       ${planListHTML(plan)}
     </details>
   </section>
-  ${first?`<p class="starting-point">Already read Tamil? <button type="button" class="linkbtn" data-welcome="read">Start with worked kurals</button></p>`:''}
+  ${plan.pearl===state.pick?`<p class="starting-point">You chose this lesson. <button type="button" class="linkbtn" data-auto-lesson>Return to the suggested lesson</button></p>`:
+    first?`<p class="starting-point">Already read Tamil? <button type="button" class="linkbtn" data-welcome="read">Start with worked kurals</button></p>`:''}
   <div class="sit-below">
     <section><h2>More practice</h2>
       ${due?'':nextReviewNote()}
@@ -5795,9 +5812,9 @@ function renderSit(){
 }
 
 /* ───────────── Path: four stages ───────────── */
-function nodeRow(x){
+function nodeRow(x,nextId){
   const P=x.kind==='worked'?{kind:'worked',n:x.n,id:x.id}:x.kind==='pattern'?{kind:'pattern',id:x.id}:{kind:'sound',id:x.id};
-  const done=nodeDone(x.id),skip=(state.done[x.id]||{}).skip,next=nextPearl()?.id===P.id,I=pearlInfo(P);
+  const done=nodeDone(x.id),skip=(state.done[x.id]||{}).skip,next=nextId===P.id,I=pearlInfo(P);
   const desc=x.kind==='sound'?SOUND_LESSONS.find(s=>s.id===x.id).d:x.kind==='pattern'?PLESSONS.find(p=>p.id===x.id).ids.map(id=>PBY[id].form).join('   '):esc(chapterAt(Math.ceil(x.n/10)).ta)+' · '+fadeLabel(fadeOf(x.n));
   const ic=x.kind==='sound'?`<span class="b-letter" lang="ta">அ</span>`:x.kind==='pattern'?ICON.star:ICON.leaf;
   return `<li class="pnode2${done?' done':''}${next?' next':''}"><span class="pn-ic">${done?ICON.check:ic}</span>
@@ -5805,8 +5822,12 @@ function nodeRow(x){
     <span class="pn-acts"><button type="button" class="btn small" data-study='${esc(JSON.stringify(P))}'>Study now</button>${!done&&!next?`<button type="button" class="btn small ghost" data-pick='${esc(JSON.stringify(P))}'>Make next</button>`:''}</span></li>`;
 }
 // a finished stage folds its lessons away; they stay one tap from review
-const nodesHTML=(xs,folded)=>folded?`<details class="stg-more"><summary>All ${xs.length} lessons, to study again</summary><ol class="pnodes">${xs.map(nodeRow).join('')}</ol></details>`:`<ol class="pnodes">${xs.map(nodeRow).join('')}</ol>`;
 function renderPath(){
+  const nextId=nextPearl()?.id;
+  const nodesHTML=(xs,folded)=>{
+    const list=`<ol class="pnodes">${xs.map(x=>nodeRow(x,nextId)).join('')}</ol>`;
+    return folded?`<details class="stg-more"><summary>All ${xs.length} lessons, to study again</summary>${list}</details>`:list;
+  };
   const st=curStage(),known=kKnown().length,s1=SOUND_LESSONS.filter(s=>nodeDone(s.id)).length,s2=S2_SEQ.filter(x=>nodeDone(x.id)).length,c=ancCh();
   const head=(S,status,extra)=>`<div class="stg-h"><span class="stg-n">${S.n}</span><div><p class="eyebrow">Stage ${S.n} · ${ta(S.ta)} · ${esc(S.lever)}</p><h2>${esc(S.title)}</h2></div><span class="stg-st muted small">${status}</span></div><p class="stg-why">${esc(S.why)}</p>${extra||''}`;
   app.innerHTML=`
@@ -6130,8 +6151,9 @@ document.addEventListener('click',e=>{
   }
   const st=t.closest('[data-study]');if(st){const P=pearlFrom(st.dataset.study);if(P)startQuick(P);return}
   const pk=t.closest('[data-pick]');if(pk){const P=pearlFrom(pk.dataset.pick);if(P){pickPearl(P);toast('That is the next sitting\'s pearl.');rerender()}return}
-  const sk=t.closest('[data-skip]');if(sk){skipStage(+sk.dataset.skip,true);persist();rerender();return}
-  const us=t.closest('[data-unskip]');if(us){skipStage(+us.dataset.unskip,false);persist();rerender();return}
+  if(t.closest('[data-auto-lesson]')){pickPearl(null);rerender();$('[data-study]')?.focus();return}
+  const sk=t.closest('[data-skip]');if(sk){skipStage(+sk.dataset.skip,true);rerender();return}
+  const us=t.closest('[data-unskip]');if(us){skipStage(+us.dataset.unskip,false);rerender();return}
   const an=t.closest('[data-anchor]');if(an){setAnchor(+an.dataset.anchor);toast(`Chapter ${an.dataset.anchor} is your anchor. Each sitting takes its next kural.`);rerender();return}
   const rc=t.closest('[data-readch]');if(rc)return startRead(+rc.dataset.readch);
   const cs=t.closest('[data-chstudy]');if(cs)return startChapterStudy(+cs.dataset.chstudy);

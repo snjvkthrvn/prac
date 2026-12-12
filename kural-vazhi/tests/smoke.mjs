@@ -220,6 +220,52 @@ await withBrowser(async ({ js, go, wait, click, input, size, send }) => {
   await js('window.grant()');
   await check('a late microphone grant is released after exit', 'window.released && !recState && !SES');
 
+  await js('markNode("k391",true);kReview(391,true);setAnchor(2)');
+  await go('#kural-391');
+  await click('[data-pickk]');
+  await go('#sit');
+  await check('a known couplet can be picked for the next sitting', 'displayedPlan.pearl.n===391');
+  await click('[data-sit]');
+  await exit();
+  await check('revisiting one couplet keeps the anchor and choice', 'ancCh()===2 && displayedPlan.pearl.n===391');
+  await click('[data-auto-lesson]');
+  await check('the suggested lesson can be restored', 'displayedPlan.pearl.id==="s2"');
+
+  // Advance only the page clock. Use the real controls, timer tick and save path.
+  await size(390, 844);
+  await js('window.clock=Date.now();Date.now=()=>clock;window.before=logOn(dayKey())');
+  await click('[data-len=short]');
+  await click('[data-sit]');
+  await pl('continue');
+  await input('#gTarget','Remember the consonants');
+  await pl('continue');
+  await js('clock+=30000');
+  await pl('wander');
+  await pl('continue');
+  await key('Escape',27);
+  await js('clock+=30000');
+  await pl('keep');
+  await js('clock+=840000;tick()');
+  await check('focus timer lets the learner finish the current question', 'SES.timeUp && SES.queue[SES.i].t==="pick"');
+  const answer = await js('SES.queue[SES.i].ans');
+  await click('[data-pl=opt][data-i="'+answer+'"]');
+  await pl('check');
+  await pl('continue');
+  await check('time limit leads to teach-back without premature credit', '!!document.querySelector(".scr-teach") && !nodeDone("s2")');
+  await input('#tbE','I remember three families.');
+  await pl('topen');
+  await click('[data-pl=trate][data-v="1"]');
+  await pl('continue');
+  await check('rest opens after self-rating', '!!document.querySelector(".scr-rest") && document.querySelector("[data-pl=continue]").disabled');
+  await js('clock+=12*60000');
+  await wait('!!document.querySelector(".scr-rest") && !document.querySelector("[data-pl=continue]").disabled');
+  await pl('continue');
+  await check('one sitting records only active focus time',
+    '!!document.querySelector(".scr-summary") && logOn(dayKey()).f===before.f+870 && logOn(dayKey()).n===before.n+1 && logOn(dayKey()).w===before.w+1');
+  await pl('close');
+  await check('the next sitting starts with the teach-back gap',
+    'displayedPlan.items[0].kind==="gap" && displayedPlan.items[0].g.id==="s2"');
+
   // A blocked storage API must not leave a new learner stuck at "Try first".
   await send('Page.addScriptToEvaluateOnNewDocument', {
     source: 'Storage.prototype.setItem=()=>{throw new DOMException("Storage full","QuotaExceededError")}',

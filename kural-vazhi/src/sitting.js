@@ -85,7 +85,7 @@ function planListHTML(plan){
 function startSitting(lenKey,preview){
   closeSheet&&closeSheet();
   const plan=preview||planSitting(lenKey||prefs.len),q=[{t:'breath',min:plan.lens.breath},{t:'gather'}];
-  if(plan.pearl&&plan.pearl.kind==='kural'&&plan.pearl.c&&plan.pearl.c!==ancCh())setAnchor(plan.pearl.c);
+  if(plan.pearl!==state.pick&&plan.pearl?.kind==='kural'&&plan.pearl.c&&plan.pearl.c!==ancCh())setAnchor(plan.pearl.c);
   plan.items.forEach(it=>q.push(...itemQueue(it)));
   q.push({t:'mark',m:'teach'},{t:'rest',min:plan.lens.rest},{t:'summary'});
   startRun({kind:'sitting',plan,target:plan.target,queue:q,revK:plan.items.filter(i=>i.kind==='review').flatMap(i=>i.ks)});
@@ -142,6 +142,10 @@ function wander(){
 // after each screen: stop the focus block when time is up; every 15 minutes, a moment of reflection
 function sitHook(){
   if(!inFocus())return false;
+  // The final answer may land on the time boundary. Apply its completion
+  // before skipping optional items or inserting a reflection break.
+  while(SES.queue[SES.i]?.t==='mark'&&SES.queue[SES.i].m==='pearl')runMark(SES.queue[SES.i++]);
+  if(!SES.timeUp&&Date.now()>=SES.focusEnd)tick();
   const tIdx=SES.queue.findIndex((x,j)=>j>=SES.i&&x.t==='mark'&&x.m==='teach');
   if(tIdx<0)return false;
   if(SES.timeUp&&SES.i<tIdx){SES.total-=SES.queue.slice(SES.i,tIdx).filter(x=>x.t!=='mark').length;SES.i=tIdx;showEx();return true}
@@ -157,7 +161,8 @@ function runMark(e){
     const failedWorked=P.kind==='worked'&&SES.kmap&&SES.kmap[P.n]&&!Object.values(SES.kmap[P.n]).every(Boolean);
     const failedRun=SES.bad-SES.redeemed>(SES.priorMisses||0);
     if(failedWorked||failedRun){SES.pearlFailed=P;persist();return}
-    if(P.kind==='sound'||P.kind==='pattern'||P.kind==='worked')markNode(P.id||('k'+P.n),true);
+    if(state.pick.kind&&pearlKey(state.pick)===pearlKey(P))state.pick={t:Date.now()};
+    if(P.kind==='sound'||P.kind==='pattern'||P.kind==='worked')markNode(P.id||('k'+P.n),true,{skip:0});
     if(P.kind==='pattern'){const PL=PLESSONS.find(x=>x.id===P.id);PL.ids.forEach(id=>{const T=PBY[id];if(!state.wd['p:'+id]||state.wd['p:'+id].x)state.wd['p:'+id]={ta:T.form,g:T.gist,pat:id,b:0,d:Date.now()+DAY,t:Date.now()}})}
     if(P.kind==='sound'&&P.id==='s5')kHeard(1);
     SES.pearlDone=P;persist();
@@ -181,7 +186,7 @@ function applyRun(){
     kReview(+k,R.kseen[k]);
   }
   if(R.smap)for(const sid in R.smap){const v=R.smap[sid];soundReview(sid,v.filter(Boolean).length>=Math.ceil(v.length/2))}
-  if(state.pick&&state.pick.kind&&pearlDone(state.pick))state.pick={t:now};
+  if(state.pick.kind&&!state.pick.repeat&&pearlDone(state.pick))state.pick={t:now};
   if(R.kind==='sitting'&&R.teachRes&&R.teachRes.length){const key=it=>it.kind==='kural'||it.kind==='worked'?'k'+it.n:it.id;
     const retested=new Set(R.teachRes.map(x=>key(x.it))),kept=gaps().filter(g=>!retested.has(key(g)));
     setGaps([...kept,...R.teachRes.filter(x=>x.gap).map(x=>x.it)])}
@@ -590,6 +595,7 @@ SCREENS.summary={
     return `<div class="sum">${kolamSVG()}<h2 class="end-h">${R.kind==='sitting'?'Sitting complete':'Done'}</h2><p class="end-ta" lang="ta">${R.kind==='sitting'?'அமர்வு நிறைந்தது':'நிறைவு'}</p>
     <div class="sum-stats"><div><b class="tnum">${mins}</b><span>minutes of focus</span></div><div><b class="tnum">${R.ok}</b><span>answers right</span></div>${R.kind==='sitting'?`<div><b class="tnum">${R.w}</b><span>returns to the target</span></div>`:''}</div>
     ${P?`<p class="sum-p">${ICON.pearl} <span>Finished: <b>${esc(pearlInfo(P).title)}</b></span></p>`:''}
+    ${R.pendingPearl?`<p class="sum-p">You reached the end of the focus block. Pick up ${esc(pearlInfo(R.pendingPearl).title)} next time.</p>`:''}
     ${R.pearlFailed?`<p class="sum-p">${ICON.lock} <span>Not finished yet: <b>${esc(pearlInfo(R.pearlFailed).title)}</b> — some answers still need work, so it stays on your path for next time.</span></p>`:''}
     ${R.kind==='sitting'&&R.w?`<p class="muted small">Every return from a wandering mind is a repetition of the real exercise.</p>`:''}
     ${strandBarsHTML(R.str,'This sitting by strand')}
