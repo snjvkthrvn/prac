@@ -45,8 +45,22 @@ const foot=c=>c.replace(/[^஀-௿]/g,'');
 
 /* ───────────── your reading of a kural, written before you look ───────────── */
 const ATT_LS='kural-vazhi:att:';
-function getAttempt(n){try{return localStorage.getItem(ATT_LS+n)}catch(e){return null}}
-function saveAttempt(n,text){try{localStorage.setItem(ATT_LS+n,text||'')}catch(e){}}
+// If storage is disabled the learner must still be able to reveal a meaning.
+const sessionReadings=new Map();
+function getAttempt(n){
+  if(sessionReadings.has(n))return sessionReadings.get(n);
+  try{return localStorage.getItem(ATT_LS+n)}catch{return null}
+}
+function saveAttempt(n,text){
+  try{
+    if(text===null)localStorage.removeItem(ATT_LS+n);
+    else localStorage.setItem(ATT_LS+n,text);
+    sessionReadings.delete(n);
+  }catch{
+    sessionReadings.set(n,text);
+    toast('This reading will only last until you close the tab.');
+  }
+}
 
 /* ───────────── questions built from any kural ───────────── */
 const kOthers=K=>shuffle(chKurals(K.ch).filter(x=>x!==K.n).map(kuralAt));

@@ -74,6 +74,9 @@
 /* toast */
 .toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:70;max-width:calc(100% - 32px)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+#saveWarning,#restoreReview:not(:empty){margin-block:16px;padding:16px;background:var(--turmeric-soft);border-radius:10px;overflow-wrap:anywhere}
+#restoreReview:empty{display:none}
+#restoreReview{scroll-margin-block:100px}
 
 /* ───────── player ───────── */
 .player{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}

@@ -10,7 +10,7 @@ import pathlib, re, sys
 HERE = pathlib.Path(__file__).resolve().parent
 SRC = HERE / "src"
 JS_ORDER = ["tamil.js", "kurals.js", "kural-data.js", "core.js", "method.js", "sounds.js", "letters.js",
-            "library.js", "kural-page.js", "player.js", "sitting.js", "app.js"]
+            "library.js", "kural-page.js", "player.js", "sitting.js", "progress.js", "app.js"]
 CSS_ORDER = ["fonts.css", "style.css", "app.css"]
 
 

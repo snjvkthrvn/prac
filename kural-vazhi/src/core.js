@@ -48,12 +48,18 @@ const SPK=ICON.spk,CHECK=ICON.check;
    saved: bookmarked kurals {n:{on,t}}. Keep removals so another device won't revive them.
    legacy: the record from the earlier course, kept untouched. */
 const LS='kural-vazhi:v1';
-const emptyState=()=>({v:3,kr:{},wd:{},snd:{},acc:{},done:{},miss:{},log:{},aud:{},saved:{},gap:{t:0,items:[]},anc:{c:0,t:0},pick:{t:0}});
+const emptyState=()=>({v:3,replacedAt:0,kr:{},wd:{},snd:{},acc:{},done:{},miss:{},log:{},aud:{},saved:{},gap:{t:0,items:[]},anc:{c:0,t:0},pick:{t:0}});
 let state=emptyState();
 let prefs={tr:'spoken',len:'std',breath:'46',hideEn:true,taOnly:false,sfx:true,auto:true,aiFree:false,split:false,noListenUntil:0,libPal:null,lastRead:null,welcomed:false,v3seen:false,theme:'auto',noGuide:false};
 function migrate(s){
-  if(!s||typeof s!=='object')return null;
-  if(s.v===3){const o=emptyState();for(const k in o)if(s[k]!=null&&typeof s[k]==='object')o[k]=s[k];o.v=3;if(s.legacy)o.legacy=s.legacy;return o}
+  if(!s||typeof s!=='object'||Array.isArray(s)||s.v!=null&&![1,2,3].includes(s.v))return null;
+  if(s.v===3){
+    const o=emptyState();
+    for(const k in o)if(typeof o[k]==='object'&&s[k]!=null)o[k]=s[k];
+    o.replacedAt=s.replacedAt??0;
+    if(s.legacy)o.legacy=s.legacy;
+    return o;
+  }
   const o=emptyState(),now=Date.now(),done={},kr=s.kr||{};
   // the first format kept kural lessons under their number
   for(const k in (s.done||{})){const d=s.done[k];if(d)done[/^\d+$/.test(k)?'k'+k:k]=d}
@@ -66,16 +72,15 @@ function migrate(s){
   if(Object.keys(s).length)o.legacy=s;
   return o;
 }
-let migrated=false;
-try{
-  const raw=localStorage.getItem(LS),old=JSON.parse(raw||'null');
-  if(old&&old.v!==3){try{localStorage.setItem('kural-vazhi:v2-backup',raw)}catch(e){}migrated=true}
-  const s=migrate(old);if(s){state=s;if(migrated)localStorage.setItem(LS,JSON.stringify(state))}
-}catch(e){}
+let migrated=false,unreadable=false,writeFailed=false;
 try{const p=JSON.parse(localStorage.getItem(LS+':prefs')||'null');if(p&&typeof p==='object')Object.assign(prefs,p)}catch(e){}
 let DEV='d'+Math.random().toString(36).slice(2,9);
 try{const d=localStorage.getItem('kural-vazhi:dev');if(d)DEV=d;else localStorage.setItem('kural-vazhi:dev',DEV)}catch(e){}
-function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}}
+function saveLocal(){
+  if(unreadable)return;
+  const failed=!writeProgress(state);
+  if(failed!==writeFailed){writeFailed=failed;setSaveNote()}
+}
 function savePrefs(){try{localStorage.setItem(LS+':prefs',JSON.stringify(prefs))}catch(e){}}
 function persist(){saveLocal();queueRemote()}
 
@@ -97,20 +102,51 @@ const missKeys=()=>Object.keys(state.miss).filter(k=>state.miss[k]&&state.miss[k
 const use=n=>new Promise(res=>{if(!('claude' in window))return res(null);let k=0;const go=()=>{if(window.claude&&typeof window.claude.use==='function')window.claude.use(n).then(res,()=>res(null));else if(++k>30)res(null);else setTimeout(go,100)};go()});
 let remote=null,rTimer=null,rBusy=false,rAgain=false;
 const SYNC_F=['kr','wd','snd','acc','done','miss','log','aud','saved','gap','anc','pick'];
-function setSaveNote(where){const el=$('#saveNote');if(el)el.textContent=where==='account'?'Your progress syncs to your Claude account, so it follows you across devices.':'Your progress is saved in this browser.'}
-function mergeRemote(r){
-  r=migrate(r);if(!r)return false;let ch=false;
-  const now=Date.now(),sane=(f,b)=>{if(!b||typeof b!=='object')return false;if(b.t!=null&&(!Number.isFinite(b.t)||b.t>now+7*DAY))return false;
-    if(f==='kr'&&((b.p!=null&&!(b.p>=0&&b.p<=3))||(b.b!=null&&!(b.b>=0&&b.b<=8))||(b.d!=null&&!Number.isFinite(b.d))))return false;
-    if(f==='wd'&&(b.b!=null&&!(b.b>=0&&b.b<=8)))return false;return true};
-  for(const f of ['kr','wd','snd','acc','done','miss','aud','saved']){const src=r[f]||{};for(const k in src){const a=state[f][k],b=src[k];if(sane(f,b)&&(!a||(b.t||0)>(a.t||0))){state[f][k]=b;ch=true}}}
-  for(const f of ['gap','anc','pick']){const b=r[f];if(b&&(b.t||0)>((state[f]||{}).t||0)){state[f]=b;ch=true}}
-  for(const d in (r.log||{})){const src=r.log[d]||{},dst=state.log[d]||(state.log[d]={});
-    for(const dev in src){const b=src[dev]||{},a=dst[dev]||(dst[dev]={});for(const k in b)if(typeof b[k]==='number'&&(a[k]||0)<b[k]){a[k]=b[k];ch=true}}}
-  if(r.legacy&&!state.legacy){state.legacy=r.legacy;ch=true}
-  return ch;
+function setSaveNote(){
+  const el=$('#saveNote'),warning=$('#saveWarning');
+  const message=unreadable?'Your saved progress could not be read. The original data is untouched.':
+    writeFailed?'This browser could not save your latest progress.':'';
+  if(warning){warning.hidden=!message;warning.querySelector('span').textContent=message}
+  if(el)el.textContent=message||(remote?'Your progress syncs to your Claude account.':'Your progress is saved in this browser.');
 }
-const bodyOf=()=>{const o={v:3};SYNC_F.forEach(f=>o[f]=state[f]);return o};
+function mergeRemote(data){
+  const r=migrate(data);
+  if(!validProgress(r))return null;
+  if(r.replacedAt<state.replacedAt)return false;
+  if(r.replacedAt>state.replacedAt){
+    if(state.legacy)r.legacy=state.legacy;
+    state=r;return true;
+  }
+  let changed=false;
+  for(const f of ROW_FIELDS){
+    for(const [key,row] of Object.entries(r[f])){
+      const local=state[f][key];
+      if(!local||row.t>local.t||(f==='aud'&&row.t===local.t&&row.t2>(local.t2||0))){
+        state[f][key]=row;changed=true;
+      }
+    }
+  }
+  for(const f of ['gap','anc','pick'])if(r[f].t>state[f].t){state[f]=r[f];changed=true}
+  for(const [date,devices] of Object.entries(r.log)){
+    const dst=state.log[date]||(state.log[date]={});
+    for(const [dev,counts] of Object.entries(devices)){
+      const local=dst[dev]||(dst[dev]={});
+      for(const [key,value] of Object.entries(counts))if(value>(local[key]||0)){local[key]=value;changed=true}
+    }
+  }
+  if(r.legacy&&!state.legacy){state.legacy=r.legacy;changed=true}
+  return changed;
+}
+const bodyOf=()=>{const o={v:3,replacedAt:state.replacedAt};SYNC_F.forEach(f=>o[f]=state[f]);return o};
+function acceptRemote(data){
+  const changed=mergeRemote(data);
+  if(changed===null){remote=null;setSaveNote();return false}
+  if(changed){
+    saveLocal();
+    if(typeof onRemoteChange==='function')onRemoteChange();
+  }
+  return true;
+}
 async function initRemote(){
   const [db,user]=await Promise.all([use('db'),use('user')]);
   if(!db||!user)return;
@@ -119,9 +155,9 @@ async function initRemote(){
   let ref;try{ref=db.doc('data/users/'+id+'/progress')}catch(e){return}
   try{
     const snap=await ref.get();
-    remote=ref;setSaveNote('account');
+    remote=ref;setSaveNote();
     let before=null;
-    if(snap.exists){const d=snap.data()||{};before=JSON.stringify(d);if(mergeRemote(d)){saveLocal();if(typeof onRemoteChange==='function')onRemoteChange()}}
+    if(snap.exists){const d=snap.data();before=JSON.stringify(d);if(!acceptRemote(d))return}
     const empty=SYNC_F.every(f=>{const v=state[f];return !v||(typeof v==='object'&&!Object.keys(v).length)||(v.t===0)});
     if(JSON.stringify(bodyOf())!==before&&!(before===null&&empty))queueRemote();
   }catch(e){}
@@ -131,9 +167,10 @@ async function flushRemote(){
   if(!remote)return;
   if(rBusy){rAgain=true;return}
   rBusy=true;
-  try{const snap=await remote.get();if(snap.exists&&mergeRemote(snap.data()||{}))saveLocal()}catch(e){}
-  try{await remote.set(bodyOf())}
-  catch(e){if(e&&(e.code==='invalid_argument'||e.code==='revoked'||e.code==='not_granted')){remote=null;setSaveNote('local')}}
+  try{
+    const snap=await remote.get();
+    if(!snap.exists||acceptRemote(snap.data()))await remote.set(bodyOf());
+  }catch(e){if(e&&['invalid_argument','revoked','not_granted'].includes(e.code)){remote=null;setSaveNote()}}
   rBusy=false;
   if(rAgain){rAgain=false;flushRemote()}
 }

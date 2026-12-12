@@ -74,6 +74,28 @@ await withBrowser(async ({ js, go, wait, click, input, size, send }) => {
   await wait('view==="kread"');
   await click('[data-bookmark]');
   await check('removing a bookmark leaves learning progress alone', 'savedCount()===0 && !kp(391)');
+  await go('#record');
+  const selectBackup = text => js(`(() => {
+    const transfer=new DataTransfer(), field=document.querySelector('#impFile');
+    transfer.items.add(new File([${JSON.stringify(text)}], 'backup.json', {type:'application/json'}));
+    field.files=transfer.files;field.dispatchEvent(new Event('change',{bubbles:true}));
+  })()`);
+  await selectBackup('{"oops":true}');
+  await wait('document.querySelector("#restoreReview").textContent.includes("unchanged")');
+  await check('invalid backup leaves progress intact', 'nodeDone("s1") && !pendingBackup');
+  const snapshot = await js('backupJSON()');
+  await js('markNode("s2",true)');
+  await selectBackup(snapshot);
+  await wait('!!pendingBackup');
+  await check('restore waits for confirmation', 'nodeDone("s2")');
+  await click('[data-act=restore-cancel]');
+  await check('cancel preserves current progress', 'nodeDone("s2") && !pendingBackup');
+  await selectBackup(snapshot);
+  await wait('!!pendingBackup');
+  await click('[data-act=restore-confirm]');
+  await send('Page.reload');
+  await wait('document.querySelector("#impFile") && !nodeDone("s2")');
+  await check('confirmed restore survives reload', 'nodeDone("s1") && !nodeDone("s2") && state.replacedAt>0');
   await go('#sit');
   await check('return to the last couplet', '!!document.querySelector(\'.reading-link[href="#kural-391"]\')');
   await go('#path');

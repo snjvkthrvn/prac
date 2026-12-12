@@ -17,10 +17,10 @@ class Clock extends Date {
 const sandbox = { console, setTimeout, clearTimeout, setInterval, clearInterval, Math, Date: Clock, JSON, localStorage };
 sandbox.window = sandbox;
 sandbox.globalThis = sandbox;
-sandbox.document = { body: { classList: { toggle() {} } }, addEventListener() {} };
+sandbox.document = { body: { classList: { toggle() {} } }, addEventListener() {}, querySelector() { return null; } };
 sandbox.matchMedia = () => ({ matches: false });
 vm.createContext(sandbox);
-for (const f of ['tamil.js', 'kurals.js', 'kural-data.js', 'core.js', 'method.js', 'sounds.js', 'letters.js', 'library.js', 'kural-page.js', 'player.js', 'sitting.js'])
+for (const f of ['tamil.js', 'kurals.js', 'kural-data.js', 'core.js', 'method.js', 'sounds.js', 'letters.js', 'library.js', 'kural-page.js', 'player.js', 'sitting.js', 'progress.js'])
   vm.runInContext(src(f).replace('"use strict";', ''), sandbox, { filename: f });
 const run = expr => vm.runInContext(expr, sandbox);
 
@@ -179,6 +179,40 @@ eq('a bookmarked verse retains its phase', run('kStage(1)'), 2);
 eq('bookmarks included in sync', run('bodyOf().saved[1].on'), true);
 run(`mergeRemote({v:3,saved:{1:{t:Date.now()+1,on:false}}});mergeRemote({v:3,saved:{1:{t:Date.now(),on:true}}})`);
 eq('older sync cannot revive a removed bookmark', run('savedCount()'), 1);
+run(`wdAdd('கல்','learn',391); markNode('s1',true); logAdd({n:1,f:300,l:300});
+  pickPearl({kind:'pattern',id:'p1'}); setGaps([{kind:'worked',id:'k1',n:1}]);
+  state.aud.a1={t:Date.now(),pass:true,recall:91,cov:98.7};
+  state.snd.retro={t:Date.now(),d:Date.now()+DAY,b:1};
+  const exported=backupJSON(),original=JSON.stringify(state)`);
+ok('complete progress survives a backup round trip', run('JSON.stringify(readBackup(exported))===original'));
+eq('old untagged v3 backups still work', run(`readBackup(original).kr[391].p`), 1);
+ok('previous v2 progress migrates', run(`readBackup(JSON.stringify({v:2,kr:{1:{s:1}},words:{},done:{},miss:{},xp:{},ach:{}})).kr[1].p===1`));
+for (const [why, json] of [
+  ['an unrelated file', '{}'], ['a partial sync record', '{"v":3,"kr":{}}'],
+  ['a different app', 'JSON.stringify({...state,app:"other"})'],
+  ['a future schema', 'JSON.stringify({...state,v:4})'],
+  ['unknown verse', 'JSON.stringify({...state,kr:{1331:{p:1}}})'],
+  ['malformed word', 'JSON.stringify({...state,wd:{"w:x":{ta:56}}})'],
+  ['non-map log', 'JSON.stringify({...state,log:[]})'],
+  ['invalid study target', 'JSON.stringify({...state,pick:{t:1,kind:"sound",id:"not-a-lesson"}})'],
+  ['invalid chapter', 'JSON.stringify({...state,anc:{t:1,c:500}})'],
+  ['invalid audit result', 'JSON.stringify({...state,aud:{a:{t:1,pass:false,recall:"error"}}})'],
+  ['invalid log key', 'JSON.stringify({...state,log:{"2026-11-01":{"constructor":{n:1}}}})'],
+]) eq('reject ' + why, run('readBackup(' + (json.startsWith('{') ? JSON.stringify(json) : json) + ')'), null);
+ok('validation does not touch live progress', run('JSON.stringify(state)===original'));
+run('const writeOk = localStorage.setItem;localStorage.setItem=()=>{throw Error("quota")}');
+eq('failed save cancels replacement',run('replaceProgress(emptyState())'),false);
+ok('failed save retains current progress',run('JSON.stringify(state)===original'));
+run('localStorage.setItem=writeOk;replaceProgress(emptyState());mergeRemote(JSON.parse(original))');
+eq('an old device cannot undo a reset', run('savedCount()+kKnown().length+wdLive().length+logOn(dayKey()).n'), 0);
+run('const resetSnapshot=bodyOf();replaceProgress(readBackup(exported));mergeRemote(resetSnapshot)');
+eq('a later restore survives merging an older reset', run('logOn(dayKey()).f'), 300);
+run('const restored=bodyOf();state=emptyState();mergeRemote(restored)');
+eq('a newer replacement reaches a second device', run('savedCount()'), 1);
+run('let remoteWrites=0;remote={get:async()=>{throw Error("offline")},set:async()=>remoteWrites++}');
+await run('flushRemote()');
+eq('no blind write after failed sync read', run('remoteWrites'), 0);
+run('remote=null');
 run(`state = emptyState(); SES = {kind:'lab', smap:{retro:[true, true, false]}, kseen:{}, str:{i:0, l:0, o:0, u:0}, start:Date.now(), queue:[], i:0}; applyRun();`);
 eq('one lab run advances a sound one box', run(`state.snd.retro.b`), 1);
 {
@@ -189,7 +223,6 @@ eq('one lab run advances a sound one box', run(`state.snd.retro.b`), 1);
 }
 
 // static gates (source-level, where the behaviour is a one-line guard)
-const all = ['tamil.js','kurals.js','kural-data.js','core.js','method.js','sounds.js','letters.js','library.js','kural-page.js','player.js','sitting.js','app.js'].map(src).join('\n');
 ok('ask() gated on aiOn', /function ask\(q\)\{[^}]*aiOn\(\)/.test(src('kural-page.js')));
 ok('audit dictation suppressed', /const dictBtn=[^;]*audit/.test(src('sitting.js')));
 ok('shell has viewport', src('shell.html').includes('name="viewport"'));

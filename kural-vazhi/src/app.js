@@ -230,6 +230,46 @@ function sitCal(){
   return `<div class="cal" role="img" aria-label="Sittings over the last five weeks">${cells.join('')}</div><div class="cal-key small muted"><span><i class="cal-c met"></i>A sitting</span><span><i class="cal-c some"></i>Some study</span><span><i class="cal-c"></i>None</span></div>`;
 }
 let resetAsk=false;
+let pendingBackup=null;
+function restorePreview(){
+  if(!pendingBackup)return '';
+  const {name,data}=pendingBackup;
+  const words=Object.values(data.wd).filter(x=>!x.x&&!x.pat).length;
+  const kurals=Object.values(data.kr).filter(x=>x.p).length;
+  const saved=Object.values(data.saved).filter(x=>x.on).length;
+  let count=0;
+  for(const day of Object.values(data.log))for(const x of Object.values(day))count+=x.n||0;
+  return `<h3>Restore this backup?</h3><p class="small">${esc(name)}</p>
+    <p>${count} sittings · ${kurals} kurals started · ${words} words · ${saved} bookmarks</p>
+    <p class="small">This replaces your current progress${remote?' on all synced devices':' in this browser'}. Download your current backup first if you want to keep both.</p>
+    <div class="actions"><button type="button" class="btn" data-act="restore-cancel">Cancel</button>
+      <button type="button" class="btn danger" data-act="restore-confirm">Replace progress</button></div>`;
+}
+async function previewBackup(input){
+  const file=input.files[0];if(!file)return;
+  input.value='';
+  const box=$('#restoreReview');pendingBackup=null;
+  box.textContent='Checking the backup…';
+  try{
+    const text=await file.text();
+    if(!box.isConnected)return;
+    const data=/^tirumantira-vazhi/i.test(file.name)?null:readBackup(text);
+    if(!data)throw new Error('Invalid backup');
+    pendingBackup={name:file.name,data};
+    box.innerHTML=restorePreview();box.focus();
+  }catch{
+    box.textContent='This file could not be read as a Kural Vazhi backup. Your progress is unchanged.';
+    box.focus();
+  }
+}
+function finishRestore(){
+  if(!pendingBackup)return;
+  if(!replaceProgress(pendingBackup.data)){
+    toast('Could not save the backup. Your previous progress is unchanged.');return;
+  }
+  pendingBackup=null;resetAsk=false;
+  rerender();toast('Backup restored.');
+}
 function renderRecord(){
   let sits=0,secs=0,w=0;for(const d in state.log){const x=logOn(d);sits+=x.n;secs+=x.f;w+=x.w}
   const cnt=kCount(),auds=Object.values(state.aud).filter(Boolean).sort((a,b)=>b.t-a.t),din=auditDueIn(),la=lastAudit();
@@ -272,8 +312,9 @@ function renderRecord(){
       ${tog('setAi','aiFree','No Claude','Turns off every Claude feature, for bare-metal practice. Audits are always without Claude.')}
       ${tog('setSfx','sfx','Sounds','A soft tone for answers and a bell at the start and end of rest.')}
       ${tog('setAuto','auto','Play Tamil automatically','When a voice is available.')}
-      <div class="set-row"><div><b>Backup</b><p class="muted small">Download your progress as a file, or restore from one. Restoring replaces what is here.</p></div>
-        <div class="actions"><button type="button" class="btn ghost" data-act="export">Download backup</button><label class="btn ghost" for="impFile">Restore…</label><input id="impFile" type="file" accept="application/json" class="sr"></div></div>
+      <div class="set-row"><div><b>Backup</b><p class="muted small">Includes your progress, words and bookmarks. Your written readings and settings stay on this device.</p></div>
+        <div class="actions"><button type="button" class="btn" data-act="export">Download backup</button><button type="button" class="btn ghost" data-act="restore">Restore…</button><input id="impFile" type="file" accept=".json,application/json" hidden></div></div>
+      <div id="restoreReview" tabindex="-1" role="status">${restorePreview()}</div>
       <div class="set-row"><div><b>Reset progress</b><p class="muted small">Clears kurals, words, sittings and audits${remote?' on every device':' in this browser'}.</p></div>
         <div class="actions">${resetAsk?`<span class="small">Erase everything?</span><button type="button" class="btn danger" data-act="reset-yes">Erase</button><button type="button" class="btn ghost" data-act="reset-no">Keep it</button>`:`<button type="button" class="btn ghost" data-act="reset">Reset…</button>`}</div></div>
     </div></section>`;
@@ -333,7 +374,7 @@ function route(){
   if(typeof askCtl!=='undefined'&&askCtl){askCtl.abort();askCtl=null}
   scrollId=view==='chapter'&&pv==='kread'&&pk&&pk.ch===curCh?'kc-'+pk.n:null;
   if(view==='kural'&&pv==='kread'&&pk&&libActive())scrollId='result-'+pk.n;
-  resetAsk=false;
+  resetAsk=false;pendingBackup=null;
   render(true);
 }
 function render(top){
@@ -406,7 +447,7 @@ document.addEventListener('click',e=>{
   const ks=t.closest('[data-kshow]');if(ks){const n=+ks.dataset.kshow;shown.add(n);const box=$('#km-'+n);if(box)box.innerHTML=kMeaningHTML(kuralAt(n));return}
   const ka=t.closest('[data-katt]');if(ka){const v=($('#kAtt')||{}).value||'';if(v.trim().length<2){toast('Write a word or two first, or choose “Show me first”.');return}saveAttempt(curK.n,v.trim());kHeard(curK.n);persist();rerender();return}
   const kl=t.closest('[data-klook]');if(kl){saveAttempt(curK.n,'');rerender();return}
-  const kr=t.closest('[data-kredo]');if(kr){try{localStorage.removeItem(ATT_LS+curK.n)}catch(err){}rerender();return}
+  const kr=t.closest('[data-kredo]');if(kr){saveAttempt(curK.n,null);rerender();return}
   const kc=t.closest('[data-kcrit]');if(kc)return aiInto($('#critOut'),critiquePrompt(curK,getAttempt(curK.n)||''));
   const kp2=t.closest('[data-kpick]');if(kp2){keepSel=keepSel===kp2.dataset.kpick?null:kp2.dataset.kpick;$('#keepBox').innerHTML=keepHTML(curK);const g=$('#keepG');if(g)g.focus();return}
   const pkk=t.closest('[data-pickk]');if(pkk){const n=+pkk.dataset.pickk;pickPearl(BY_N[n]&&!nodeDone('k'+n)?{kind:'worked',n,id:'k'+n}:{kind:'kural',n,c:Math.ceil(n/10)});toast(`Kural ${n} is the next sitting's pearl.`);return}
@@ -428,13 +469,19 @@ document.addEventListener('click',e=>{
   const act=a.dataset.act;
   if(act==='review')startReview();
   else if(act==='lab')startPronLab();
-  else if(act==='export'){const b=new Blob([JSON.stringify(state)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='kural-vazhi-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
-  else if(act==='reset'){resetAsk=true;rerender()}
+  else if(act==='export')downloadBackup();
+  else if(act==='restore')$('#impFile').click();
+  else if(act==='restore-cancel'){pendingBackup=null;$('#restoreReview').textContent='';$('[data-act="restore"]').focus()}
+  else if(act==='restore-confirm')finishRestore();
+  else if(act==='reset'){pendingBackup=null;resetAsk=true;rerender()}
   else if(act==='reset-no'){resetAsk=false;rerender()}
-  else if(act==='reset-yes'){resetAsk=false;const leg=state.legacy;state=emptyState();if(leg)state.legacy=leg;
+  else if(act==='reset-yes'){
+    const cleared=emptyState();if(state.legacy)cleared.legacy=state.legacy;
+    if(!replaceProgress(cleared)){toast('Could not save the reset. Your progress is unchanged.');return}
+    resetAsk=false;pendingBackup=null;shown.clear();sessionReadings.clear();
     prefs.lastRead=null;prefs.welcomed=false;savePrefs();
     try{const ks=[];for(let i=0;i<localStorage.length;i++)ks.push(localStorage.key(i));ks.filter(k=>k&&(/kural-vazhi:(att|brk):/.test(k)||k==='kural-vazhi:v2-backup'||k==='kural-vazhi:dev')).forEach(k=>localStorage.removeItem(k))}catch(err){}
-    persist();toast('Progress erased.');rerender()}
+    toast('Progress erased.');rerender()}
 });
 document.addEventListener('change',e=>{
   const k=e.target.dataset&&e.target.dataset.pref;
@@ -445,9 +492,7 @@ document.addEventListener('change',e=>{
   }
   else if(e.target.id==='libStage'){libStage=e.target.value;libPage=0;runLibSearch()}
   else if(e.target.id==='setTaOnly'){prefs.taOnly=e.target.checked;savePrefs();rerender()}
-  else if(e.target.id==='impFile'){const f=e.target.files&&e.target.files[0];if(!f)return;
-    f.text().then(txt=>{try{const s=migrate(JSON.parse(txt));if(!s)throw new Error('bad');
-      state=s;persist();toast('Backup restored.');rerender()}catch(err){toast('That file is not a Kural Vazhi backup.')}})}
+  else if(e.target.id==='impFile')previewBackup(e.target);
 });
 app.addEventListener('input',e=>{
   const id=e.target.id;
@@ -469,6 +514,7 @@ document.addEventListener('keydown',e=>{if(SES)return;if(e.key==='Escape'&&sheet
 
 $$('[data-ic]').forEach(el=>{el.innerHTML=ICON[el.dataset.ic]||''});
 window.addEventListener('pagehide',e=>{if(SES&&!e.persisted){endRunApply();persist()}});
+loadProgress();setSaveNote();
 route();
 if((migrated||state.legacy)&&!prefs.v3seen&&view==='sit')showRebuilt();
 initSpeech();
