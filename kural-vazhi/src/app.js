@@ -452,7 +452,23 @@ function render(top){
   }
 }
 function rerender(){const y=window.scrollY;render(false);window.scrollTo(0,y)}
-function onRemoteChange(){if(!SES)rerender();else refreshTop()}
+function onRemoteChange(){
+  const active=document.activeElement;
+  // Preserve the editing node, composition and selection while typing.
+  if(SES||sheetEl){refreshTop();return}
+  if(active?.matches('textarea,input,select')){
+    refreshTop();
+    $$('[data-bookmark]',app).forEach(updateBookmark);
+    if(view==='kread')$('#kStatus').innerHTML=kStatusHTML(curK);
+    if(view==='kural'){$('#libSavedCount').textContent=savedCount();runLibSearch()}
+    return;
+  }
+  const refocus=app.contains(active),open=$('.focus-plan')?.open;
+  rerender();
+  if(open&&$('.focus-plan'))$('.focus-plan').open=true;
+  if(refocus)matchingControl(app,active)?.focus({preventScroll:true});
+}
+window.addEventListener('storage',e=>{if(e.key===LS&&readOtherTab())onRemoteChange()});
 window.addEventListener('hashchange',route);
 
 /* ───────────── events ───────────── */

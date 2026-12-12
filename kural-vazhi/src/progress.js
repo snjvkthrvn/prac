@@ -70,12 +70,41 @@ function readBackup(text){
   const progress=migrate(raw);
   return validProgress(progress)?progress:null;
 }
+let lastLocal=null;
 function writeProgress(data){
-  try{localStorage.setItem(LS,JSON.stringify(data));return true}catch{return false}
+  try{
+    const raw=JSON.stringify(data);
+    localStorage.setItem(LS,raw);
+    lastLocal=raw;
+    return true;
+  }catch{return false}
+}
+// The storage event can arrive after a click in a different tab. Check the
+// current value before saving too. Only parse a snapshot we haven't seen.
+function readOtherTab(){
+  if(unreadable)return null;
+  let raw;
+  try{raw=localStorage.getItem(LS)}catch{return null}
+  if(raw===lastLocal||raw==null)return false;
+  let incoming;
+  try{incoming=JSON.parse(raw)}catch{}
+  const changed=completeSnapshot(incoming)?mergeRemote(incoming):null;
+  if(changed===null){unreadable=true;setSaveNote();return null}
+  lastLocal=raw;
+  return changed;
+}
+function saveLocal(){
+  if(unreadable)return;
+  const updated=readOtherTab();
+  if(unreadable)return;
+  const failed=updated===null||!writeProgress(state);
+  if(failed!==writeFailed){writeFailed=failed;setSaveNote()}
+  if(updated&&typeof onRemoteChange==='function')queueMicrotask(onRemoteChange);
 }
 function loadProgress(){
   try{
     const raw=localStorage.getItem(LS);
+    lastLocal=raw;
     if(raw==null){writeFailed=!writeProgress(state);return}
     const old=JSON.parse(raw),s=migrate(old);
     if(!validProgress(s)||(old.v===3?!completeSnapshot(old):!old.done&&!old.cards&&!old.kr&&!old.words)){

@@ -57,7 +57,7 @@ export async function withBrowser(test) {
         pending.delete(m.id);
       }
     };
-    const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
       const id = ++seq;
       const timeout = setTimeout(() => reject(new Error('Timed out on ' + method)), 10000);
       pending.set(id, m => {
@@ -65,14 +65,22 @@ export async function withBrowser(test) {
         if (m.error) reject(new Error(m.error.message));
         else resolve(m.result);
       });
-      ws.send(JSON.stringify({ id, method, params }));
+      ws.send(JSON.stringify({ id, method, params, sessionId }));
     });
-    const js = async expression => {
-      const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    const js = async (expression, sessionId) => {
+      const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId);
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
       return r.result.value;
     };
     const wait = expression => until(() => js(expression), expression);
+    const secondTab = async hash => {
+      const { targetId } = await send('Target.createTarget', { url: base + hash, background: true });
+      const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+      await send('Runtime.enable', {}, sessionId);
+      const evaluate = expression => js(expression, sessionId);
+      await until(() => evaluate('document.readyState==="complete" && !!document.querySelector("#app h1")'), 'second tab');
+      return { js: evaluate, close: () => send('Target.closeTarget', { targetId }) };
+    };
     const go = async hash => {
       const url = base + hash;
       await send('Page.navigate', { url });
@@ -85,7 +93,7 @@ export async function withBrowser(test) {
     const size = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     await send('Page.enable');
     await send('Runtime.enable');
-    await test({ js, go, wait, click, input, size, send });
+    await test({ js, go, wait, click, input, size, send, secondTab });
     assert.deepEqual(errors, [], 'Unexpected browser exceptions: ' + errors.join('\n'));
   } finally {
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ id: -1, method: 'Browser.close' }));

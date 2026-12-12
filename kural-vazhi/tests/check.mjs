@@ -278,6 +278,15 @@ run('let remoteWrites=0;remote={get:async()=>{throw Error("offline")},set:async(
 await run('flushRemote()');
 eq('no blind write after failed sync read', run('remoteWrites'), 0);
 run('remote=null');
+run(`state=emptyState();writeProgress(state);
+  localStorage.setItem(LS,JSON.stringify({...state,saved:{391:{t:Date.now(),on:true}}}));
+  markNode('s1',true)`);
+ok('a write before the storage event keeps other tab changes',
+  run('nodeDone("s1") && isSaved(391) && JSON.parse(localStorage.getItem(LS)).saved[391].on'));
+run('localStorage.setItem(LS,JSON.stringify({v:3,kr:{}}));markNode("s2",true)');
+ok('a damaged snapshot between writes stays available for recovery',
+  run('unreadable && !JSON.parse(localStorage.getItem(LS)).done'));
+run('unreadable=false;writeProgress(emptyState())');
 run(`state = emptyState(); SES = {kind:'lab', smap:{retro:[true, true, false]}, kseen:{}, str:{i:0, l:0, o:0, u:0}, start:Date.now(), queue:[], i:0}; applyRun();`);
 eq('one lab run advances a sound one box', run(`state.snd.retro.b`), 1);
 {

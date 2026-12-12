@@ -3072,11 +3072,6 @@ let migrated=false,unreadable=false,writeFailed=false;
 try{const p=JSON.parse(localStorage.getItem(LS+':prefs')||'null');if(p&&typeof p==='object')Object.assign(prefs,p)}catch(e){}
 let DEV='d'+Math.random().toString(36).slice(2,9);
 try{const d=localStorage.getItem('kural-vazhi:dev');if(d)DEV=d;else localStorage.setItem('kural-vazhi:dev',DEV)}catch(e){}
-function saveLocal(){
-  if(unreadable)return;
-  const failed=!writeProgress(state);
-  if(failed!==writeFailed){writeFailed=failed;setSaveNote()}
-}
 function savePrefs(){try{localStorage.setItem(LS+':prefs',JSON.stringify(prefs))}catch(e){}}
 function persist(){saveLocal();queueRemote()}
 
@@ -3105,6 +3100,8 @@ function setSaveNote(){
   if(warning){warning.hidden=!message;warning.querySelector('span').textContent=message}
   if(el)el.textContent=message||(remote?'Your progress syncs to your Claude account.':'Your progress is saved in this browser.');
 }
+// Account snapshots and updates from other browser tabs share the same
+// timestamped rows, per-device totals and intentional replacement marker.
 function mergeRemote(data){
   if(data?.app!=null&&data.app!=='kural-vazhi')return null;
   const r=migrate(data);
@@ -3938,11 +3935,15 @@ const savedCount=()=>Object.keys(state.saved).filter(isSaved).length;
 function bookmarkButton(n){
   return `<button type="button" class="btn small bookmark" data-bookmark="${n}" aria-label="Bookmark Kural ${n}" aria-pressed="${isSaved(n)}">${ICON.bookmark}<span>${isSaved(n)?'Saved':'Save'}</span></button>`;
 }
+function updateBookmark(button){
+  const on=isSaved(+button.dataset.bookmark);
+  button.setAttribute('aria-pressed',String(on));
+  button.querySelector('span').textContent=on?'Saved':'Save';
+}
 function toggleBookmark(button){
   const n=+button.dataset.bookmark,on=!isSaved(n);
   state.saved[n]={on,t:Date.now()};persist();
-  button.setAttribute('aria-pressed',String(on));
-  button.querySelector('span').textContent=on?'Saved':'Save';
+  updateBookmark(button);
   toast(on?'Saved to your bookmarks.':'Bookmark removed.');
 }
 const searchQuery=s=>s.trim().normalize('NFC').replace(/[௦-௯]/g,d=>String(TD.indexOf(d)));
@@ -4095,7 +4096,7 @@ function renderKural(){
     <input id="libQ" type="search" maxlength="160" placeholder="391, கல்வி, karka, learning" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(libQ)}">
   </form>
   <div class="lib-tools">
-    <button type="button" class="btn" id="libSaved" aria-pressed="${libSaved}">${ICON.bookmark} Saved · ${savedCount()}</button>
+    <button type="button" class="btn" id="libSaved" aria-pressed="${libSaved}">${ICON.bookmark} Saved · <span id="libSavedCount">${savedCount()}</span></button>
     <label class="sr" for="libStage">Learning phase</label>
     <select id="libStage">${[['','All phases'],...PHASE.map((label,i)=>[i,label+' · '+(i?cnt[i]:K_N-cnt.reduce((a,b)=>a+b,0))])].map(([id,label])=>`<option value="${id}"${String(id)===libStage?' selected':''}>${esc(label)}</option>`).join('')}</select>
     <button type="button" id="libReset" class="linkbtn small" hidden>Clear all</button>
@@ -5656,12 +5657,41 @@ function readBackup(text){
   const progress=migrate(raw);
   return validProgress(progress)?progress:null;
 }
+let lastLocal=null;
 function writeProgress(data){
-  try{localStorage.setItem(LS,JSON.stringify(data));return true}catch{return false}
+  try{
+    const raw=JSON.stringify(data);
+    localStorage.setItem(LS,raw);
+    lastLocal=raw;
+    return true;
+  }catch{return false}
+}
+// The storage event can arrive after a click in a different tab. Check the
+// current value before saving too. Only parse a snapshot we haven't seen.
+function readOtherTab(){
+  if(unreadable)return null;
+  let raw;
+  try{raw=localStorage.getItem(LS)}catch{return null}
+  if(raw===lastLocal||raw==null)return false;
+  let incoming;
+  try{incoming=JSON.parse(raw)}catch{}
+  const changed=completeSnapshot(incoming)?mergeRemote(incoming):null;
+  if(changed===null){unreadable=true;setSaveNote();return null}
+  lastLocal=raw;
+  return changed;
+}
+function saveLocal(){
+  if(unreadable)return;
+  const updated=readOtherTab();
+  if(unreadable)return;
+  const failed=updated===null||!writeProgress(state);
+  if(failed!==writeFailed){writeFailed=failed;setSaveNote()}
+  if(updated&&typeof onRemoteChange==='function')queueMicrotask(onRemoteChange);
 }
 function loadProgress(){
   try{
     const raw=localStorage.getItem(LS);
+    lastLocal=raw;
     if(raw==null){writeFailed=!writeProgress(state);return}
     const old=JSON.parse(raw),s=migrate(old);
     if(!validProgress(s)||(old.v===3?!completeSnapshot(old):!old.done&&!old.cards&&!old.kr&&!old.words)){
@@ -6150,7 +6180,23 @@ function render(top){
   }
 }
 function rerender(){const y=window.scrollY;render(false);window.scrollTo(0,y)}
-function onRemoteChange(){if(!SES)rerender();else refreshTop()}
+function onRemoteChange(){
+  const active=document.activeElement;
+  // Preserve the editing node, composition and selection while typing.
+  if(SES||sheetEl){refreshTop();return}
+  if(active?.matches('textarea,input,select')){
+    refreshTop();
+    $$('[data-bookmark]',app).forEach(updateBookmark);
+    if(view==='kread')$('#kStatus').innerHTML=kStatusHTML(curK);
+    if(view==='kural'){$('#libSavedCount').textContent=savedCount();runLibSearch()}
+    return;
+  }
+  const refocus=app.contains(active),open=$('.focus-plan')?.open;
+  rerender();
+  if(open&&$('.focus-plan'))$('.focus-plan').open=true;
+  if(refocus)matchingControl(app,active)?.focus({preventScroll:true});
+}
+window.addEventListener('storage',e=>{if(e.key===LS&&readOtherTab())onRemoteChange()});
 window.addEventListener('hashchange',route);
 
 /* ───────────── events ───────────── */

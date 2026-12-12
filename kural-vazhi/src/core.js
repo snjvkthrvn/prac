@@ -76,11 +76,6 @@ let migrated=false,unreadable=false,writeFailed=false;
 try{const p=JSON.parse(localStorage.getItem(LS+':prefs')||'null');if(p&&typeof p==='object')Object.assign(prefs,p)}catch(e){}
 let DEV='d'+Math.random().toString(36).slice(2,9);
 try{const d=localStorage.getItem('kural-vazhi:dev');if(d)DEV=d;else localStorage.setItem('kural-vazhi:dev',DEV)}catch(e){}
-function saveLocal(){
-  if(unreadable)return;
-  const failed=!writeProgress(state);
-  if(failed!==writeFailed){writeFailed=failed;setSaveNote()}
-}
 function savePrefs(){try{localStorage.setItem(LS+':prefs',JSON.stringify(prefs))}catch(e){}}
 function persist(){saveLocal();queueRemote()}
 
@@ -109,6 +104,8 @@ function setSaveNote(){
   if(warning){warning.hidden=!message;warning.querySelector('span').textContent=message}
   if(el)el.textContent=message||(remote?'Your progress syncs to your Claude account.':'Your progress is saved in this browser.');
 }
+// Account snapshots and updates from other browser tabs share the same
+// timestamped rows, per-device totals and intentional replacement marker.
 function mergeRemote(data){
   if(data?.app!=null&&data.app!=='kural-vazhi')return null;
   const r=migrate(data);

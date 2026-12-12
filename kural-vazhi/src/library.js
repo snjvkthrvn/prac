@@ -133,11 +133,15 @@ const savedCount=()=>Object.keys(state.saved).filter(isSaved).length;
 function bookmarkButton(n){
   return `<button type="button" class="btn small bookmark" data-bookmark="${n}" aria-label="Bookmark Kural ${n}" aria-pressed="${isSaved(n)}">${ICON.bookmark}<span>${isSaved(n)?'Saved':'Save'}</span></button>`;
 }
+function updateBookmark(button){
+  const on=isSaved(+button.dataset.bookmark);
+  button.setAttribute('aria-pressed',String(on));
+  button.querySelector('span').textContent=on?'Saved':'Save';
+}
 function toggleBookmark(button){
   const n=+button.dataset.bookmark,on=!isSaved(n);
   state.saved[n]={on,t:Date.now()};persist();
-  button.setAttribute('aria-pressed',String(on));
-  button.querySelector('span').textContent=on?'Saved':'Save';
+  updateBookmark(button);
   toast(on?'Saved to your bookmarks.':'Bookmark removed.');
 }
 const searchQuery=s=>s.trim().normalize('NFC').replace(/[௦-௯]/g,d=>String(TD.indexOf(d)));
@@ -290,7 +294,7 @@ function renderKural(){
     <input id="libQ" type="search" maxlength="160" placeholder="391, கல்வி, karka, learning" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(libQ)}">
   </form>
   <div class="lib-tools">
-    <button type="button" class="btn" id="libSaved" aria-pressed="${libSaved}">${ICON.bookmark} Saved · ${savedCount()}</button>
+    <button type="button" class="btn" id="libSaved" aria-pressed="${libSaved}">${ICON.bookmark} Saved · <span id="libSavedCount">${savedCount()}</span></button>
     <label class="sr" for="libStage">Learning phase</label>
     <select id="libStage">${[['','All phases'],...PHASE.map((label,i)=>[i,label+' · '+(i?cnt[i]:K_N-cnt.reduce((a,b)=>a+b,0))])].map(([id,label])=>`<option value="${id}"${String(id)===libStage?' selected':''}>${esc(label)}</option>`).join('')}</select>
     <button type="button" id="libReset" class="linkbtn small" hidden>Clear all</button>

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { withBrowser } from './browser.mjs';
 
-await withBrowser(async ({ js, go, wait, click, input, size, send }) => {
+await withBrowser(async ({ js, go, wait, click, input, size, send, secondTab }) => {
   const check = async (label, expression) => {
     assert.ok(await js(expression), label);
     console.log('ok', label);
@@ -230,6 +230,23 @@ await withBrowser(async ({ js, go, wait, click, input, size, send }) => {
   await check('revisiting one couplet keeps the anchor and choice', 'ancCh()===2 && displayedPlan.pearl.n===391');
   await click('[data-auto-lesson]');
   await check('the suggested lesson can be restored', 'displayedPlan.pearl.id==="s2"');
+
+  await go('#kural-10');
+  await input('#kAtt','unfinished');
+  await js('document.querySelector("#kAtt").focus();document.activeElement.setSelectionRange(2,6)');
+  const other = await secondTab('#kural-11');
+  await other.js('document.querySelector("[data-bookmark]").click()');
+  await wait('isSaved(11)');
+  await check('progress arriving from another tab preserves the active draft and selection',
+    `document.activeElement.id==='kAtt' && document.activeElement.value==='unfinished' &&
+      document.activeElement.selectionStart===2 && document.activeElement.selectionEnd===6`);
+  await click('[data-bookmark]');
+  await other.close();
+  await js('window.beforeTabsReload=true');
+  await send('Page.reload');
+  await wait('!window.beforeTabsReload && document.querySelector("[data-bookmark]")?.ariaPressed==="true"');
+  await check('independent bookmarks in two tabs both survive reload', 'isSaved(10) && isSaved(11)');
+  await go('#sit');
 
   // Advance only the page clock. Use the real controls, timer tick and save path.
   await size(390, 844);
