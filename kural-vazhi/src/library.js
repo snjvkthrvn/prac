@@ -96,21 +96,37 @@ function exFromKq(ty,n){
 }
 
 /* ───────────── search: by number, Tamil, a reading in English letters, or English ───────────── */
-let KIDX=null,libQ='',libPal=null,libT=null;
+let KIDX=null,libQ='',libPal=null,libT=null,libPage=0,libStage='',libSaved=false;
+const RESULTS_PER_PAGE=20;
+const libActive=()=>!!(libQ.trim()||libStage||libSaved);
+const isSaved=n=>!!state.saved[n]?.on;
+const savedCount=()=>Object.keys(state.saved).filter(isSaved).length;
+function bookmarkButton(n){
+  return `<button type="button" class="btn small bookmark" data-bookmark="${n}" aria-label="Bookmark Kural ${n}" aria-pressed="${isSaved(n)}">${ICON.bookmark}<span>${isSaved(n)?'Saved':'Save'}</span></button>`;
+}
+function toggleBookmark(button){
+  const n=+button.dataset.bookmark,on=!isSaved(n);
+  state.saved[n]={on,t:Date.now()};persist();
+  button.setAttribute('aria-pressed',String(on));
+  button.querySelector('span').textContent=on?'Saved':'Save';
+  toast(on?'Saved to your bookmarks.':'Bookmark removed.');
+}
+const searchQuery=s=>s.trim().normalize('NFC').replace(/[௦-௯]/g,d=>String(TD.indexOf(d)));
 const deacc=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'');
-const taKey=s=>String(s).replace(/[^஀-௿]/g,'');
+const taKey=s=>String(s).normalize('NFC').replace(/[^஀-௿]/g,'');
 function kIndex(){
   if(KIDX)return KIDX;
   KIDX=[];
   for(let n=1;n<=K_N;n++){
     const K=kuralAt(n),t=K.raw.map(l=>l.join(' ')).join(' '),kt=(KROWS[n-1]||'').split('|').slice(0,2).join(' ');
-    const sp=trWith(spokenWord,t);let fold='';try{fold=deacc(skel(sp))}catch(e){}
-    KIDX.push({n,ta:taKey(K.cirs.join(''))+taKey(kt),en:(K.pope.join(' ')+' '+K.prose).toLowerCase(),lat:deacc(sp)+' '+deacc(trWith(isoWord,t))+' '+fold});
+    const sp=trWith(spokenWord,t),iso=trWith(isoWord,t);
+    KIDX.push({n,ta:taKey(K.cirs.join(''))+' '+taKey(kt),en:(K.pope.join(' ')+' '+K.prose).toLowerCase(),
+      words:[...sp.split(' '),...iso.split(' ')].map(deacc),lat:deacc(sp)+' '+deacc(iso),fold:deacc(skel(sp))});
   }
   return KIDX;
 }
 function libSearch(q){
-  q=q.trim();const out={chs:[],ks:[]};if(!q)return out;
+  q=searchQuery(q);const out={chs:[],ks:[]};if(!q)return out;
   if(/^\d+$/.test(q)){const n=+q;if(n>=1&&n<=K_N)out.ks.push(n);if(n>=1&&n<=K_CH)out.chs.push(n);return out}
   const I=kIndex();
   if(/[஀-௿]/.test(q)){
@@ -120,13 +136,22 @@ function libSearch(q){
     return out;
   }
   const words=q.toLowerCase().split(/[^a-z']+/).filter(w=>w.length>1),lat=deacc(q);
-  let latF='';try{latF=deacc(skel(q))}catch(e){}
+  const latF=deacc(skel(q)),partial=[],similar=[];
   const wordRes=words.map(w=>new RegExp('\\b'+w.replace(/[^a-z']/g,'')));
-  for(let c=1;c<=K_CH;c++){const e=KCH[c-1][1].toLowerCase();if(words.length&&words.every(w=>e.includes(w)))out.chs.push(c)}
+  for(let c=1;c<=K_CH;c++){
+    const [title,en]=KCH[c-1];
+    const match=lat.length>=4&&(deacc(isoWord(title)).includes(lat)||deacc(spokenWord(title)).includes(lat));
+    if(match||(words.length&&words.every(w=>en.toLowerCase().includes(w))))out.chs.push(c);
+  }
   I.forEach(x=>{
     const inEn=words.length&&wordRes.every(re=>re.test(x.en));
-    if(inEn||(lat.length>=4&&x.lat.includes(lat))||(latF.length>=4&&x.lat.includes(latF)))out.ks.push(x.n);
+    // Exact readings like "karka" should come before a similar sound in the
+    // middle of a longer word, even if that kural has a smaller number.
+    if(inEn||(lat.length>=3&&x.words.includes(lat)))out.ks.push(x.n);
+    else if(lat.length>=4&&x.lat.includes(lat))partial.push(x.n);
+    else if(latF.length>=4&&x.fold.includes(latF))similar.push(x.n);
   });
+  out.ks.push(...partial,...similar);
   return out;
 }
 function markEn(s,q){
@@ -138,22 +163,72 @@ function markEn(s,q){
   return h+esc(str.slice(last));
 }
 const stageChip=n=>{const s=kStage(n);return s?`<span class="kst s${s}">${s===4?ICON.pearl:''}<span>${PHASE[s]}</span></span>`:''};
-function resultsHTML(q){
-  const r=libSearch(q),max=40;
-  if(!r.chs.length&&!r.ks.length)return `<p class="muted lib-none">Nothing matches “${esc(q)}”. Try a kural number, a Tamil word, or an English word such as <em>learning</em>.</p>`;
-  const isEn=!/[஀-௿\d]/.test(q);
-  return `${r.chs.length?`<h2 class="lib-rh">Chapters</h2><div class="chs">${r.chs.slice(0,12).map(chCard).join('')}</div>`:''}
-    ${r.ks.length?`<h2 class="lib-rh">Kurals <span class="muted small tnum">${r.ks.length>max?`first ${max} of ${r.ks.length}`:r.ks.length}</span></h2>
-    <div class="kres-list">${r.ks.slice(0,max).map(n=>{const K=kuralAt(n),C=chapterAt(K.ch);
-      let en='';
-      if(isEn){const p=K.pope.join(' '),pl=p.toLowerCase(),qw=q.toLowerCase().split(/[^a-z']+/).filter(w=>w.length>1);en=!K.prose||(qw.length&&qw.every(w=>pl.includes(w)))?markEn(p,q):markEn(K.prose,q)}
-      return `<a class="kres" href="#kural-${n}"><span class="kres-n tnum">${n}</span><span class="kres-t"><span class="kres-ta" lang="ta">${kLinesHTML(K)}</span>${en?`<span class="kres-en">${en}</span>`:''}<span class="kres-ch muted small">Chapter ${K.ch} · <span lang="ta">${esc(C.ta)}</span></span></span>${stageChip(n)}</a>`}).join('')}</div>`:''}`;
+function libraryMatches(q,stage,saved){
+  const r=q.trim()?libSearch(q):{chs:[],ks:Array.from({length:K_N},(_,i)=>i+1)};
+  if(stage!==''||saved){
+    r.chs=[];
+    r.ks=r.ks.filter(n=>(stage===''||kStage(n)===+stage)&&(!saved||isSaved(n)));
+  }
+  return r;
+}
+function resultHTML(n,q){
+  const K=kuralAt(n),C=chapterAt(K.ch);
+  let detail='',text=kLinesHTML(K);
+  if(/[஀-௿]/.test(q)){
+    const key=taKey(q);
+    text=K.lines.map(line=>line.map(w=>taKey(w).includes(key)?`<mark>${esc(w)}</mark>`:esc(w)).join(' ')).join('<br>');
+  }
+  if(q&&!/[஀-௿\d]/.test(q)){
+    const pope=K.pope.join(' ');
+    const match=[K.prose,pope].find(line=>line&&markEn(line,q).includes('<mark>'));
+    if(match&&!prefs.taOnly)detail=`<span class="kres-en">${markEn(match,q)}</span>`;
+    else if(prefs.tr!=='off')detail=`<span class="tr small">${kGuideHTML(K)}</span>`;
+  }
+  return `<a id="result-${n}" class="kres" href="#kural-${n}">
+    <span class="kres-n tnum">${n}${isSaved(n)?`<span class="marked">${ICON.bookmark}<span class="sr">Saved</span></span>`:''}</span>
+    <span class="kres-t"><span class="kres-ta" lang="ta">${text}</span>${detail}
+      <span class="kres-ch muted small">Chapter ${K.ch} · ${ta(C.ta)}</span></span>${stageChip(n)}</a>`;
+}
+function resultsHTML(q,r){
+  if(!r.chs.length&&!r.ks.length){
+    if(libSaved&&!savedCount())return `<p class="lib-none">Use <b>Save</b> on a kural or chapter page to bookmark a couplet here.</p>`;
+    return `<p class="muted lib-none">${q?`No results for “${esc(q)}”.`:'No kurals match.'} ${libStage||libSaved?'Clear the filters to search all kurals.':'Try a kural number, a Tamil word or an English word such as <em>learning</em>.'}</p>`;
+  }
+  const nav=r.ks.length>RESULTS_PER_PAGE;
+  const from=libPage*RESULTS_PER_PAGE,ns=r.ks.slice(from,from+RESULTS_PER_PAGE);
+  const pageButtons=nav?`<div class="lib-pages">
+    <button type="button" class="btn small" data-page="-1"${from?'':' disabled'}>Previous</button>
+    <span class="muted small tnum">${from+1}–${from+ns.length} of ${r.ks.length}</span>
+    <button type="button" class="btn small" data-page="1"${from+ns.length===r.ks.length?' disabled':''}>Next</button>
+  </div>`:'';
+  return `${r.chs.length?`<h2 class="lib-rh">Chapters · ${r.chs.length}</h2>
+      <div class="chs">${r.chs.slice(0,6).map(chCard).join('')}</div>
+      ${r.chs.length>6?`<details class="more-chapters"><summary>Show ${r.chs.length-6} more chapters</summary>
+        <div class="chs">${r.chs.slice(6).map(chCard).join('')}</div></details>`:''}`:''}
+    ${ns.length?`<section aria-labelledby="matchH">
+      <h2 id="matchH" class="lib-rh" tabindex="-1">Kurals · ${r.ks.length}</h2>
+      ${pageButtons}<div class="kres-list">${ns.map(n=>resultHTML(n,q)).join('')}</div>${pageButtons}
+    </section>`:''}`;
 }
 function runLibSearch(){
-  const q=($('#libQ')||{}).value||'';libQ=q;
-  const res=$('#libRes'),br=$('#libBrowse');if(!res||!br)return;
-  if(!q.trim()){res.innerHTML='';res.hidden=true;br.hidden=false;return}
-  res.innerHTML=resultsHTML(q);res.hidden=false;br.hidden=true;
+  clearTimeout(libT);
+  const input=$('#libQ');if(!input)return;
+  libQ=input.value;
+  const res=$('#libRes'),browse=$('#libBrowse'),live=$('#libStatus');
+  const active=libActive();
+  res.hidden=!active;browse.hidden=active;$('#libReset').hidden=!active;
+  if(!active){res.innerHTML='';live.textContent='';return}
+  const q=searchQuery(libQ),r=libraryMatches(q,libStage,libSaved);
+  const pages=Math.ceil(r.ks.length/RESULTS_PER_PAGE);
+  libPage=Math.max(0,Math.min(libPage,pages-1));
+  res.innerHTML=resultsHTML(q,r);
+  live.textContent=`${r.chs.length} chapters, ${r.ks.length} kurals${pages>1?`, page ${libPage+1} of ${pages}`:''}.`;
+}
+function resetLibrary(){
+  libQ=libStage='';libSaved=false;libPage=0;
+  $('#libQ').value='';$('#libStage').value='';
+  $('#libSaved').setAttribute('aria-pressed','false');
+  runLibSearch();$('#libQ').focus();
 }
 
 /* ───────────── pages ───────────── */
@@ -170,7 +245,7 @@ function anchorCardHTML(){
   const c=ancCh();
   if(c){const C=chapterAt(c);return `<a class="kstrip" href="#ch-${c}"><span class="ks-ic">${ICON.target}</span><span class="ks-t"><b>Your anchor: chapter ${c}</b><span class="muted small"><span lang="ta">${esc(C.ta)}</span> · ${esc(C.en)} · ${chTested(c)} of 10 tested</span></span><span class="ks-go" aria-hidden="true">→</span></a>`}
   const s=suggestAnchors(3);
-  return `<div class="panel anc-pick"><p><b>Choose an anchor chapter.</b> The method takes up one idea at a time: one chapter, until its ten kurals are yours. These have the most recurring words, so they are the gentlest start:</p>
+  return `<div class="anc-pick"><h2>Choose an anchor chapter</h2><p class="muted small">Stay with one chapter for ten kurals. These three share the most words with the rest of the text.</p>
     <div class="chs">${s.map(x=>chCard(x.c)).join('')}</div></div>`;
 }
 function renderKural(){
@@ -180,10 +255,19 @@ function renderKural(){
     return `<button type="button" class="palb" data-pal="${i}" aria-pressed="${libPal===i}"><span class="palb-ta" lang="ta">${esc(p[0])}</span><span class="palb-en">${esc(p[1])} · ${PAL_CH[i][1]-PAL_CH[i][0]+1} chapters</span><span class="palb-bar"><i style="width:${(100*t/tot).toFixed(1)}%"></i></span><span class="palb-n muted tnum">${t} / ${tot} tested</span></button>`};
   app.innerHTML=`
   <header class="l-head"><p class="eyebrow">${ta('திருக்குறள்')} · The Kural</p><h1>All 1,330 kurals</h1>
-    <p class="lede">The whole text, chapter by chapter, for reading and reference. Learning happens one chapter at a time in your sittings: choose an anchor chapter here, and each sitting takes its next kural.</p></header>
-  <div class="stats four lib-stats">${[1,2,3,4].map(s=>`<div class="stat"><span class="num tnum">${cnt[s]}</span><span class="lab">${PHASE[s].toLowerCase()}</span></div>`).join('')}</div>
-  <form class="lib-search" id="libSearch" role="search"><span class="ls-ic">${ICON.search}</span><label class="sr" for="libQ">Search the Kural</label><input id="libQ" type="search" placeholder="Search: 391, கல்வி, karka, or learning" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(libQ)}"></form>
-  <div id="libRes" class="lib-res" aria-live="polite" hidden></div>
+    <p class="lede">Search by number, Tamil, English or a reading in English letters.</p></header>
+  <form class="lib-search" id="libSearch" role="search">
+    <span class="ls-ic">${ICON.search}</span><label class="sr" for="libQ">Search the Kural</label>
+    <input id="libQ" type="search" maxlength="160" placeholder="391, கல்வி, karka, learning" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(libQ)}">
+  </form>
+  <div class="lib-tools">
+    <button type="button" class="btn" id="libSaved" aria-pressed="${libSaved}">${ICON.bookmark} Saved · ${savedCount()}</button>
+    <label class="sr" for="libStage">Learning phase</label>
+    <select id="libStage">${[['','All phases'],...PHASE.map((label,i)=>[i,label+' · '+(i?cnt[i]:K_N-cnt.reduce((a,b)=>a+b,0))])].map(([id,label])=>`<option value="${id}"${String(id)===libStage?' selected':''}>${esc(label)}</option>`).join('')}</select>
+    <button type="button" id="libReset" class="linkbtn small" hidden>Clear all</button>
+  </div>
+  <p class="sr" role="status" id="libStatus"></p>
+  <div id="libRes" class="lib-res" hidden></div>
   <div id="libBrowse">
     <div class="lib-anc">${anchorCardHTML()}</div>
     <section class="sec lib-parts" aria-labelledby="palH"><h2 id="palH" class="sr">The three books</h2>
@@ -194,10 +278,11 @@ function renderKural(){
     </section>
   </div>
   <p class="credit muted small">Tamil text: the standard edition, from the open <a href="https://github.com/tk120404/thirukkural" target="_blank" rel="noopener">tk120404/thirukkural</a> data set (Apache License 2.0), with a few encoding faults repaired. English verse: G. U. Pope (1886). English prose: W. H. Drew (1840) and John Lazarus (1885). Both translations are in the public domain.</p>`;
-  if(libQ.trim())runLibSearch();
+  if(libActive())runLibSearch();
 }
 const shown=new Set();
 function kMeaningHTML(K){
+  if(prefs.taOnly)return '';
   if(prefs.hideEn&&!shown.has(K.n))return `<div class="kcard-try"><button type="button" class="btn small" data-kshow="${K.n}">${ICON.eye} Meaning</button><span class="muted small">Read it in Tamil first, and guess.</span></div>`;
   return `<p class="kcard-pope">${esc(K.pope[0])}<br>${esc(K.pope[1])}</p>${K.prose?`<p class="kcard-prose">${esc(K.prose)}</p>`:''}`;
 }
@@ -207,7 +292,7 @@ function kCard(K){
     <p class="kcard-ta" lang="ta">${kLinesHTML(K)}</p>
     ${prefs.tr==='off'?'':`<p class="tr kcard-tr">${kGuideHTML(K)}</p>`}
     <div id="km-${K.n}">${kMeaningHTML(K)}</div>
-    <div class="kcard-acts"><button type="button" class="btn small spk" data-say="${esc(kText(K))}">${SPK} Listen</button>
+    <div class="kcard-acts">${bookmarkButton(K.n)}<button type="button" class="btn small spk" data-say="${esc(kText(K))}">${SPK} Listen</button>
       <a class="btn small ghost" href="#kural-${K.n}">Open</a>${K.L?`<a class="btn small ghost" href="#k${K.n}">Worked lesson</a>`:''}</div>
   </article>`;
 }
@@ -251,12 +336,12 @@ function renderKuralPage(K){
   const cirs=K.lines.map((line,li)=>`<div class="k-line">${line.map((c,j)=>`<button type="button" class="cir" data-say="${esc(c)}"><span class="cir-ta" lang="ta">${esc(c)}</span><span class="cir-tr tr">${esc(tr(K.raw[li][j]))}</span></button>`).join('')}</div>`).join('');
   const cached=brkCached(K.n);
   app.innerHTML=`
-  <nav class="crumbs"><a href="#ch-${K.ch}">← Chapter ${K.ch}</a><a href="#kural" class="muted">All chapters</a></nav>
+  <nav class="crumbs"><a href="#ch-${K.ch}">← Chapter ${K.ch}</a><a href="#kural" class="muted">${libActive()?'Back to results':'All chapters'}</a></nav>
   <header class="l-head"><p class="eyebrow">${ta(P[0])} · ${ta(I[1])} · ${ta('அதிகாரம் '+K.ch)}</p><h1>Kural ${K.n}</h1>
     <p class="muted">Chapter ${K.ch}: <span lang="ta">${esc(C.ta)}</span>, ${esc(C.en)}</p></header>
   <div class="leaf"><span class="folio" title="Kural ${K.n} in Tamil numerals">${taNum(K.n)}<small>${K.n}</small></span>${cirs}</div>
-  <p class="meter">Tap a foot (${ta('சீர்')}) to hear it on its own.</p>
-  <div class="toolbar"><button type="button" class="btn spk" data-say="${esc(kText(K))}">${SPK} Listen</button><button type="button" class="btn spk" data-say="${esc(kText(K))}" data-slow="1">Slowly</button><span class="grow"></span>${segHTML()}</div>
+  <p class="meter spk">Tap a foot (${ta('சீர்')}) to hear it on its own.</p>
+  <div class="toolbar">${bookmarkButton(K.n)}<button type="button" class="btn spk" data-say="${esc(kText(K))}">${SPK} Listen</button><button type="button" class="btn spk" data-say="${esc(kText(K))}" data-slow="1">Slowly</button><span class="grow"></span>${segHTML()}</div>
   <div class="done-box" id="kStatus">${kStatusHTML(K)}</div>
   ${K.L?`<a class="kstrip lesson-link" href="#k${K.n}"><span class="ks-ic">${ICON.leaf}</span><span class="ks-t"><b>A worked lesson</b><span class="muted small">Word by word, its grammar and today's Tamil: ${esc(K.L.theme.toLowerCase())}.</span></span><span class="ks-go" aria-hidden="true">→</span></a>`:''}
   <section class="sec"><p class="eyebrow">${ta('மனனம்')} · Try first</p><h2>Your reading</h2><div id="kAttBox">${attemptHTML(K)}</div></section>

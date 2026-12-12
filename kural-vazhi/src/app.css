@@ -230,7 +230,21 @@ body.no-speech .aud,body.no-speech .aud-i{display:none}
 @media (min-width:761px) and (max-width:900px){.tabs a{padding:7px 8px;font-size:.9rem}}
 .ask-only{display:none}
 body.has-ask .ask-only{display:block}
-.lib-stats{margin-top:22px}
+.lib-tools,.lib-pages{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+.lib-tools .btn,.lib-tools select{min-height:44px;border-radius:10px;font:600 .88rem var(--f-body);padding:8px 12px}
+.lib-tools select{border:1px solid var(--line);background:var(--surface);color:var(--ink);max-width:100%}
+.lib-tools .linkbtn{margin-left:auto}
+.lib-tools [aria-pressed=true] svg,.bookmark[aria-pressed=true] svg,.marked svg{fill:currentColor}
+.lib-pages{justify-content:space-between;gap:6px}
+.lib-pages button{min-height:40px}
+.more-chapters{margin-top:12px}
+.more-chapters summary{cursor:pointer;color:var(--accent);margin-bottom:12px}
+.marked{display:block;color:var(--accent);margin-top:4px}
+.marked svg{width:18px;height:18px}
+.lib-res .kres,.lib-rh{scroll-margin-block:88px}
+.lib-res{overflow-wrap:anywhere}
+.lib-res .kres:focus-visible{outline-offset:1px}
+.lib-rh:focus{outline:none}
 .lib-search{position:relative;margin-top:16px}
 .ls-ic{position:absolute;left:13px;top:50%;transform:translateY(-50%);display:grid;color:var(--ink-2);pointer-events:none}
 .ls-ic svg{width:20px;height:20px}
@@ -246,7 +260,7 @@ body.has-ask .ask-only{display:block}
 .kres-t{display:flex;flex-direction:column;gap:3px;min-width:0}
 .kres-ta{font:600 1.02rem/1.55 var(--f-kural)}
 .kres-en{font-size:.92rem;color:var(--ink-2)}
-.kres-en mark{background:var(--turmeric-soft);color:var(--ink);border-radius:3px;padding:0 2px}
+.kres mark{background:var(--turmeric-soft);color:var(--ink);border-radius:3px;padding:0 2px}
 .kstrip{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);
   text-decoration:none;color:var(--ink);box-shadow:0 3px 0 var(--line);text-align:left;cursor:pointer;font:inherit}
 .kstrip:hover{border-color:var(--accent)}
@@ -320,7 +334,11 @@ body.has-ask .ask-only{display:block}
 .ki-prose{font-size:.92rem;color:var(--ink-2);max-width:54ch;margin:0}
 @media (max-width:560px){
   .bw{grid-template-columns:minmax(0,1fr) auto}.bw .w-right{grid-column:1/-1;grid-row:2}
-  .kres{grid-template-columns:2.4rem minmax(0,1fr) auto;padding:12px}
+  .kres{grid-template-columns:2.4rem minmax(0,1fr);padding:12px}
+  .kres .kst{grid-column:2;justify-self:start}
+  .lib-tools .btn,.lib-tools select{font-size:.82rem;padding:8px}
+  .lib-pages .btn{padding-inline:8px}
+  .lib-pages .tnum{font-size:.78rem}
 }
 
 /* ───────── the Vivekananda method: sittings, stages, strands ───────── */
@@ -510,8 +528,9 @@ body.ai-free .ask,body.ai-free .ask-only,body.ai-free .att-ai{display:none!impor
 .pn-t small.pn-next{color:var(--turmeric);font-weight:700}
 .pn-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:560px){.pnode2{grid-template-columns:auto minmax(0,1fr)}.pn-acts{grid-column:1/-1;justify-content:flex-start}}
-.lib-anc{margin-top:16px}
-.anc-pick p{margin:0}
+.lib-anc{margin-top:28px}
+.anc-pick h2{margin:0 0 6px}
+.anc-pick p{margin:0;max-width:62ch}
 .anc-pick .chs{margin-top:12px}
 .anc-chip{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--accent)}
 .anc-chip svg{width:18px;height:18px}

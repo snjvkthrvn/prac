@@ -167,6 +167,18 @@ eq('foot-final ச reads ch', run(`spokenWord('தன்மகனைச்')`), 
 eq('foot-final ங் reads ng', run(`spokenWord('சாலுங்')`), 'saalung');
 ok('markEn does not corrupt entities', !run(`markEn('The "Primal Deity"', 'god qu')`).includes('&<mark>'));
 ok('markEn marks whole words once', run(`markEn('earthly plain', 'earth ma')`).includes('<mark>earthly</mark>'));
+eq('Tamil numerals find the same verse as decimal digits', run("libSearch('௩௯௧').ks[0]"), 391);
+eq('romanized chapter title', run("libSearch('kalvi').chs[0]"), 40);
+eq('exact reading ranks above a similar sound', run("libSearch('karka').ks[0]"), 391);
+ok('decomposed Tamil input matches composed text', run(`libSearch("பொருள்".normalize("NFD")).ks.length>0 &&
+  libSearch("பொருள்".normalize("NFD")).ks.join()===libSearch("பொருள்").ks.join()`));
+run(`state=emptyState(); kHeard(391); kReview(1,true);
+  mergeRemote({v:3,saved:{391:{t:Date.now(),on:true},1:{t:Date.now(),on:true}}})`);
+eq('bookmarks intersect the selected phase', run("libraryMatches('', '1', true).ks.join()"), '391');
+eq('a bookmarked verse retains its phase', run('kStage(1)'), 2);
+eq('bookmarks included in sync', run('bodyOf().saved[1].on'), true);
+run(`mergeRemote({v:3,saved:{1:{t:Date.now()+1,on:false}}});mergeRemote({v:3,saved:{1:{t:Date.now(),on:true}}})`);
+eq('older sync cannot revive a removed bookmark', run('savedCount()'), 1);
 run(`state = emptyState(); SES = {kind:'lab', smap:{retro:[true, true, false]}, kseen:{}, str:{i:0, l:0, o:0, u:0}, start:Date.now(), queue:[], i:0}; applyRun();`);
 eq('one lab run advances a sound one box', run(`state.snd.retro.b`), 1);
 {

@@ -13,6 +13,7 @@ const svg=(p,f)=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="t
 const ICON={
  arrow:svg('<path d="M4 12h15m-6-6 6 6-6 6"/>'),
  down:svg('<path d="m6 9 6 6 6-6"/>'),
+ bookmark:svg('<path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z"/>'),
  spk:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.6 8.6 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
  check:'<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
  star:svg('<path d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.5l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>',1),
@@ -44,9 +45,10 @@ const SPK=ICON.spk,CHECK=ICON.check;
          sittings (n) and returns from a wandering mind (w). Kept per device so two devices add up.
    aud:  assimilation audits {id:{t,pass,score,...}}.  gap: what the last teach-back showed you missed.
    anc:  your anchor chapter.  pick: a lesson you chose as the next pearl.
+   saved: bookmarked kurals {n:{on,t}}. Keep removals so another device won't revive them.
    legacy: the record from the earlier course, kept untouched. */
 const LS='kural-vazhi:v1';
-const emptyState=()=>({v:3,kr:{},wd:{},snd:{},acc:{},done:{},miss:{},log:{},aud:{},gap:{t:0,items:[]},anc:{c:0,t:0},pick:{t:0}});
+const emptyState=()=>({v:3,kr:{},wd:{},snd:{},acc:{},done:{},miss:{},log:{},aud:{},saved:{},gap:{t:0,items:[]},anc:{c:0,t:0},pick:{t:0}});
 let state=emptyState();
 let prefs={tr:'spoken',len:'std',breath:'46',hideEn:true,taOnly:false,sfx:true,auto:true,aiFree:false,split:false,noListenUntil:0,libPal:null,lastRead:null,welcomed:false,v3seen:false,theme:'auto',noGuide:false};
 function migrate(s){
@@ -94,14 +96,14 @@ const missKeys=()=>Object.keys(state.miss).filter(k=>state.miss[k]&&state.miss[k
 // window.claude is there before this script when the page runs inside Claude; elsewhere every feature stays off
 const use=n=>new Promise(res=>{if(!('claude' in window))return res(null);let k=0;const go=()=>{if(window.claude&&typeof window.claude.use==='function')window.claude.use(n).then(res,()=>res(null));else if(++k>30)res(null);else setTimeout(go,100)};go()});
 let remote=null,rTimer=null,rBusy=false,rAgain=false;
-const SYNC_F=['kr','wd','snd','acc','done','miss','log','aud','gap','anc','pick'];
+const SYNC_F=['kr','wd','snd','acc','done','miss','log','aud','saved','gap','anc','pick'];
 function setSaveNote(where){const el=$('#saveNote');if(el)el.textContent=where==='account'?'Your progress syncs to your Claude account, so it follows you across devices.':'Your progress is saved in this browser.'}
 function mergeRemote(r){
   r=migrate(r);if(!r)return false;let ch=false;
   const now=Date.now(),sane=(f,b)=>{if(!b||typeof b!=='object')return false;if(b.t!=null&&(!Number.isFinite(b.t)||b.t>now+7*DAY))return false;
     if(f==='kr'&&((b.p!=null&&!(b.p>=0&&b.p<=3))||(b.b!=null&&!(b.b>=0&&b.b<=8))||(b.d!=null&&!Number.isFinite(b.d))))return false;
     if(f==='wd'&&(b.b!=null&&!(b.b>=0&&b.b<=8)))return false;return true};
-  for(const f of ['kr','wd','snd','acc','done','miss','aud']){const src=r[f]||{};for(const k in src){const a=state[f][k],b=src[k];if(sane(f,b)&&(!a||(b.t||0)>(a.t||0))){state[f][k]=b;ch=true}}}
+  for(const f of ['kr','wd','snd','acc','done','miss','aud','saved']){const src=r[f]||{};for(const k in src){const a=state[f][k],b=src[k];if(sane(f,b)&&(!a||(b.t||0)>(a.t||0))){state[f][k]=b;ch=true}}}
   for(const f of ['gap','anc','pick']){const b=r[f];if(b&&(b.t||0)>((state[f]||{}).t||0)){state[f]=b;ch=true}}
   for(const d in (r.log||{})){const src=r.log[d]||{},dst=state.log[d]||(state.log[d]={});
     for(const dev in src){const b=src[dev]||{},a=dst[dev]||(dst[dev]={});for(const k in b)if(typeof b[k]==='number'&&(a[k]||0)<b[k]){a[k]=b[k];ch=true}}}

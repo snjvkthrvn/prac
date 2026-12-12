@@ -317,6 +317,8 @@ const TAB_OF={lesson:'path',letters:'path',method:'sit',chapter:'kural',kread:'k
 function route(){
   let h=location.hash.replace('#','');let m;
   const pv=view,pk=curK;
+  clearTimeout(libT);
+  $('#toast')?.classList.remove('show');
   if(SES){endRunApply();closePlayer(true)}
   closeSheet();
   if(ALIAS[h])h=ALIAS[h];
@@ -330,6 +332,7 @@ function route(){
   if(aiCtl){aiCtl.abort();aiCtl=null}
   if(typeof askCtl!=='undefined'&&askCtl){askCtl.abort();askCtl=null}
   scrollId=view==='chapter'&&pv==='kread'&&pk&&pk.ch===curCh?'kc-'+pk.n:null;
+  if(view==='kural'&&pv==='kread'&&pk&&libActive())scrollId='result-'+pk.n;
   resetAsk=false;
   render(true);
 }
@@ -340,7 +343,14 @@ function render(top){
   $$('[data-tab]').forEach(a=>{a.dataset.tab===tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   ({sit:renderSit,path:renderPath,kural:renderKural,words:renderWords,record:renderRecord,method:renderMethod,letters:renderLetters,chapter:()=>renderChapter(curCh),kread:()=>renderKuralPage(curK),lesson:()=>renderLesson(cur)})[view]();
   refreshTop();scheduleSitRefresh();
-  if(top){window.scrollTo(0,0);if(scrollId){const el=document.getElementById(scrollId);scrollId=null;if(el)el.scrollIntoView({block:'center'})}}
+  document.title=($('h1',app)?.textContent||tab)+' · Kural Vazhi';
+  if(top){
+    const target=scrollId&&document.getElementById(scrollId);scrollId=null;
+    if(target){
+      (target.querySelector('a')||target).focus({preventScroll:true});
+      target.scrollIntoView({block:'center'});
+    }else{app.focus({preventScroll:true});window.scrollTo(0,0)}
+  }
 }
 function rerender(){const y=window.scrollY;render(false);window.scrollTo(0,y)}
 function onRemoteChange(){if(!SES)rerender();else refreshTop()}
@@ -381,6 +391,17 @@ document.addEventListener('click',e=>{
   const an=t.closest('[data-anchor]');if(an){setAnchor(+an.dataset.anchor);toast(`Chapter ${an.dataset.anchor} is your anchor. Each sitting takes its next kural.`);rerender();return}
   const rc=t.closest('[data-readch]');if(rc)return startRead(+rc.dataset.readch);
   const cs=t.closest('[data-chstudy]');if(cs)return startChapterStudy(+cs.dataset.chstudy);
+  const bookmark=t.closest('[data-bookmark]');if(bookmark)return toggleBookmark(bookmark);
+  const saved=t.closest('#libSaved');
+  if(saved){libSaved=!libSaved;libPage=0;saved.setAttribute('aria-pressed',String(libSaved));runLibSearch();return}
+  if(t.closest('#libReset'))return resetLibrary();
+  const page=t.closest('[data-page]');
+  if(page){
+    libPage+=+page.dataset.page;runLibSearch();
+    const heading=$('#matchH');
+    if(heading){heading.focus({preventScroll:true});heading.scrollIntoView({block:'start'})}
+    return;
+  }
   const sa=t.closest('[data-sayall]');if(sa){if(!sayLines(chKurals(+sa.dataset.sayall).map(n=>kText(kuralAt(n)))))toast('This device has no Tamil voice here.');return}
   const ks=t.closest('[data-kshow]');if(ks){const n=+ks.dataset.kshow;shown.add(n);const box=$('#km-'+n);if(box)box.innerHTML=kMeaningHTML(kuralAt(n));return}
   const ka=t.closest('[data-katt]');if(ka){const v=($('#kAtt')||{}).value||'';if(v.trim().length<2){toast('Write a word or two first, or choose “Show me first”.');return}saveAttempt(curK.n,v.trim());kHeard(curK.n);persist();rerender();return}
@@ -398,7 +419,7 @@ document.addEventListener('click',e=>{
   const w=t.closest('.w');if(w&&view==='lesson')return selectCir(+w.dataset.cs.split(',')[0]);
   if(t.closest('#splitBtn')){prefs.split=!prefs.split;savePrefs();$('#split').hidden=!prefs.split;$('#splitBtn').setAttribute('aria-pressed',String(prefs.split));return}
   const trb=t.closest('[data-tr]');if(trb){prefs.tr=trb.dataset.tr;savePrefs();rerender();return}
-  const pl=t.closest('[data-pal]');if(pl){libPal=+pl.dataset.pal;prefs.libPal=libPal;savePrefs();rerender();return}
+  const pl=t.closest('[data-pal]');if(pl){libPal=+pl.dataset.pal;prefs.libPal=libPal;savePrefs();rerender();$(`[data-pal="${libPal}"]`).focus({preventScroll:true});return}
   const cons=t.closest('[data-cons]');if(cons){selCons=cons.dataset.cons;$$('[data-cons]').forEach(b=>b.setAttribute('aria-pressed',String(b===cons)));$('#uyirmei').innerHTML=uyirmeiTiles(selCons);return}
   const wd=t.closest('[data-wdel]');if(wd){wdRemove(wd.dataset.wdel);rerender();return}
   const au=t.closest('[data-audit]');if(au)return startAudit();
@@ -422,6 +443,7 @@ document.addEventListener('change',e=>{
     if(k==='sfx'&&prefs.sfx)SFX.ok();
     if(k==='aiFree'){stopSay();decideSpeech()}
   }
+  else if(e.target.id==='libStage'){libStage=e.target.value;libPage=0;runLibSearch()}
   else if(e.target.id==='setTaOnly'){prefs.taOnly=e.target.checked;savePrefs();rerender()}
   else if(e.target.id==='impFile'){const f=e.target.files&&e.target.files[0];if(!f)return;
     f.text().then(txt=>{try{const s=migrate(JSON.parse(txt));if(!s)throw new Error('bad');
@@ -431,12 +453,15 @@ app.addEventListener('input',e=>{
   const id=e.target.id;
   if(id==='wordsQ')filterWords(e.target.value);
   else if(id==='famQ'){clearTimeout(famSearch._t);famSearch._t=setTimeout(()=>famSearch(e.target.value),150)}
-  else if(id==='libQ'){clearTimeout(libT);libT=setTimeout(runLibSearch,140)}
+  else if(id==='libQ'){libQ=e.target.value;libPage=0;clearTimeout(libT);libT=setTimeout(runLibSearch,140)}
 });
 app.addEventListener('submit',e=>{
   const f=e.target;e.preventDefault();
   if(f.id==='askForm'){const v=$('#askIn').value;if(v.trim())ask(v)}
-  else if(f.id==='libSearch'){const q=$('#libQ').value.trim();if(/^\d+$/.test(q)&&kuralAt(q)){libQ='';location.hash='#kural-'+(+q)}else{clearTimeout(libT);runLibSearch()}}
+  else if(f.id==='libSearch'){
+    runLibSearch();const q=searchQuery(libQ);
+    if(/^\d+$/.test(q)&&kuralAt(q)&&$('#result-'+(+q)))location.hash='#kural-'+(+q);
+  }
   else if(f.id==='keepForm'){const g=$('#keepG').value.trim();if(!g){$('#keepG').focus();return}wdAdd(keepSel,g,curK.n);persist();toast('Kept. It comes back for review.');keepSel=null;$('#keepBox').innerHTML=keepHTML(curK);refreshTop()}
   else if(f.dataset.gloss){const id=f.dataset.gloss,v=f.querySelector('input').value.trim();if(!v)return;const o=state.wd[id];if(o){o.g=v;o.t=Date.now();o.d=Date.now()+20*60e3;persist()}rerender()}
 });

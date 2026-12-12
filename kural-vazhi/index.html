@@ -572,7 +572,21 @@ body.no-speech .aud,body.no-speech .aud-i{display:none}
 @media (min-width:761px) and (max-width:900px){.tabs a{padding:7px 8px;font-size:.9rem}}
 .ask-only{display:none}
 body.has-ask .ask-only{display:block}
-.lib-stats{margin-top:22px}
+.lib-tools,.lib-pages{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+.lib-tools .btn,.lib-tools select{min-height:44px;border-radius:10px;font:600 .88rem var(--f-body);padding:8px 12px}
+.lib-tools select{border:1px solid var(--line);background:var(--surface);color:var(--ink);max-width:100%}
+.lib-tools .linkbtn{margin-left:auto}
+.lib-tools [aria-pressed=true] svg,.bookmark[aria-pressed=true] svg,.marked svg{fill:currentColor}
+.lib-pages{justify-content:space-between;gap:6px}
+.lib-pages button{min-height:40px}
+.more-chapters{margin-top:12px}
+.more-chapters summary{cursor:pointer;color:var(--accent);margin-bottom:12px}
+.marked{display:block;color:var(--accent);margin-top:4px}
+.marked svg{width:18px;height:18px}
+.lib-res .kres,.lib-rh{scroll-margin-block:88px}
+.lib-res{overflow-wrap:anywhere}
+.lib-res .kres:focus-visible{outline-offset:1px}
+.lib-rh:focus{outline:none}
 .lib-search{position:relative;margin-top:16px}
 .ls-ic{position:absolute;left:13px;top:50%;transform:translateY(-50%);display:grid;color:var(--ink-2);pointer-events:none}
 .ls-ic svg{width:20px;height:20px}
@@ -588,7 +602,7 @@ body.has-ask .ask-only{display:block}
 .kres-t{display:flex;flex-direction:column;gap:3px;min-width:0}
 .kres-ta{font:600 1.02rem/1.55 var(--f-kural)}
 .kres-en{font-size:.92rem;color:var(--ink-2)}
-.kres-en mark{background:var(--turmeric-soft);color:var(--ink);border-radius:3px;padding:0 2px}
+.kres mark{background:var(--turmeric-soft);color:var(--ink);border-radius:3px;padding:0 2px}
 .kstrip{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);
   text-decoration:none;color:var(--ink);box-shadow:0 3px 0 var(--line);text-align:left;cursor:pointer;font:inherit}
 .kstrip:hover{border-color:var(--accent)}
@@ -662,7 +676,11 @@ body.has-ask .ask-only{display:block}
 .ki-prose{font-size:.92rem;color:var(--ink-2);max-width:54ch;margin:0}
 @media (max-width:560px){
   .bw{grid-template-columns:minmax(0,1fr) auto}.bw .w-right{grid-column:1/-1;grid-row:2}
-  .kres{grid-template-columns:2.4rem minmax(0,1fr) auto;padding:12px}
+  .kres{grid-template-columns:2.4rem minmax(0,1fr);padding:12px}
+  .kres .kst{grid-column:2;justify-self:start}
+  .lib-tools .btn,.lib-tools select{font-size:.82rem;padding:8px}
+  .lib-pages .btn{padding-inline:8px}
+  .lib-pages .tnum{font-size:.78rem}
 }
 
 /* ───────── the Vivekananda method: sittings, stages, strands ───────── */
@@ -852,8 +870,9 @@ body.ai-free .ask,body.ai-free .ask-only,body.ai-free .att-ai{display:none!impor
 .pn-t small.pn-next{color:var(--turmeric);font-weight:700}
 .pn-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:560px){.pnode2{grid-template-columns:auto minmax(0,1fr)}.pn-acts{grid-column:1/-1;justify-content:flex-start}}
-.lib-anc{margin-top:16px}
-.anc-pick p{margin:0}
+.lib-anc{margin-top:28px}
+.anc-pick h2{margin:0 0 6px}
+.anc-pick p{margin:0;max-width:62ch}
 .anc-pick .chs{margin-top:12px}
 .anc-chip{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--accent)}
 .anc-chip svg{width:18px;height:18px}
@@ -2935,6 +2954,7 @@ const svg=(p,f)=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="t
 const ICON={
  arrow:svg('<path d="M4 12h15m-6-6 6 6-6 6"/>'),
  down:svg('<path d="m6 9 6 6 6-6"/>'),
+ bookmark:svg('<path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z"/>'),
  spk:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.6 8.6 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
  check:'<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
  star:svg('<path d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.5l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>',1),
@@ -2966,9 +2986,10 @@ const SPK=ICON.spk,CHECK=ICON.check;
          sittings (n) and returns from a wandering mind (w). Kept per device so two devices add up.
    aud:  assimilation audits {id:{t,pass,score,...}}.  gap: what the last teach-back showed you missed.
    anc:  your anchor chapter.  pick: a lesson you chose as the next pearl.
+   saved: bookmarked kurals {n:{on,t}}. Keep removals so another device won't revive them.
    legacy: the record from the earlier course, kept untouched. */
 const LS='kural-vazhi:v1';
-const emptyState=()=>({v:3,kr:{},wd:{},snd:{},acc:{},done:{},miss:{},log:{},aud:{},gap:{t:0,items:[]},anc:{c:0,t:0},pick:{t:0}});
+const emptyState=()=>({v:3,kr:{},wd:{},snd:{},acc:{},done:{},miss:{},log:{},aud:{},saved:{},gap:{t:0,items:[]},anc:{c:0,t:0},pick:{t:0}});
 let state=emptyState();
 let prefs={tr:'spoken',len:'std',breath:'46',hideEn:true,taOnly:false,sfx:true,auto:true,aiFree:false,split:false,noListenUntil:0,libPal:null,lastRead:null,welcomed:false,v3seen:false,theme:'auto',noGuide:false};
 function migrate(s){
@@ -3016,14 +3037,14 @@ const missKeys=()=>Object.keys(state.miss).filter(k=>state.miss[k]&&state.miss[k
 // window.claude is there before this script when the page runs inside Claude; elsewhere every feature stays off
 const use=n=>new Promise(res=>{if(!('claude' in window))return res(null);let k=0;const go=()=>{if(window.claude&&typeof window.claude.use==='function')window.claude.use(n).then(res,()=>res(null));else if(++k>30)res(null);else setTimeout(go,100)};go()});
 let remote=null,rTimer=null,rBusy=false,rAgain=false;
-const SYNC_F=['kr','wd','snd','acc','done','miss','log','aud','gap','anc','pick'];
+const SYNC_F=['kr','wd','snd','acc','done','miss','log','aud','saved','gap','anc','pick'];
 function setSaveNote(where){const el=$('#saveNote');if(el)el.textContent=where==='account'?'Your progress syncs to your Claude account, so it follows you across devices.':'Your progress is saved in this browser.'}
 function mergeRemote(r){
   r=migrate(r);if(!r)return false;let ch=false;
   const now=Date.now(),sane=(f,b)=>{if(!b||typeof b!=='object')return false;if(b.t!=null&&(!Number.isFinite(b.t)||b.t>now+7*DAY))return false;
     if(f==='kr'&&((b.p!=null&&!(b.p>=0&&b.p<=3))||(b.b!=null&&!(b.b>=0&&b.b<=8))||(b.d!=null&&!Number.isFinite(b.d))))return false;
     if(f==='wd'&&(b.b!=null&&!(b.b>=0&&b.b<=8)))return false;return true};
-  for(const f of ['kr','wd','snd','acc','done','miss','aud']){const src=r[f]||{};for(const k in src){const a=state[f][k],b=src[k];if(sane(f,b)&&(!a||(b.t||0)>(a.t||0))){state[f][k]=b;ch=true}}}
+  for(const f of ['kr','wd','snd','acc','done','miss','aud','saved']){const src=r[f]||{};for(const k in src){const a=state[f][k],b=src[k];if(sane(f,b)&&(!a||(b.t||0)>(a.t||0))){state[f][k]=b;ch=true}}}
   for(const f of ['gap','anc','pick']){const b=r[f];if(b&&(b.t||0)>((state[f]||{}).t||0)){state[f]=b;ch=true}}
   for(const d in (r.log||{})){const src=r.log[d]||{},dst=state.log[d]||(state.log[d]={});
     for(const dev in src){const b=src[dev]||{},a=dst[dev]||(dst[dev]={});for(const k in b)if(typeof b[k]==='number'&&(a[k]||0)<b[k]){a[k]=b[k];ch=true}}}
@@ -3736,21 +3757,37 @@ function exFromKq(ty,n){
 }
 
 /* ───────────── search: by number, Tamil, a reading in English letters, or English ───────────── */
-let KIDX=null,libQ='',libPal=null,libT=null;
+let KIDX=null,libQ='',libPal=null,libT=null,libPage=0,libStage='',libSaved=false;
+const RESULTS_PER_PAGE=20;
+const libActive=()=>!!(libQ.trim()||libStage||libSaved);
+const isSaved=n=>!!state.saved[n]?.on;
+const savedCount=()=>Object.keys(state.saved).filter(isSaved).length;
+function bookmarkButton(n){
+  return `<button type="button" class="btn small bookmark" data-bookmark="${n}" aria-label="Bookmark Kural ${n}" aria-pressed="${isSaved(n)}">${ICON.bookmark}<span>${isSaved(n)?'Saved':'Save'}</span></button>`;
+}
+function toggleBookmark(button){
+  const n=+button.dataset.bookmark,on=!isSaved(n);
+  state.saved[n]={on,t:Date.now()};persist();
+  button.setAttribute('aria-pressed',String(on));
+  button.querySelector('span').textContent=on?'Saved':'Save';
+  toast(on?'Saved to your bookmarks.':'Bookmark removed.');
+}
+const searchQuery=s=>s.trim().normalize('NFC').replace(/[௦-௯]/g,d=>String(TD.indexOf(d)));
 const deacc=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'');
-const taKey=s=>String(s).replace(/[^஀-௿]/g,'');
+const taKey=s=>String(s).normalize('NFC').replace(/[^஀-௿]/g,'');
 function kIndex(){
   if(KIDX)return KIDX;
   KIDX=[];
   for(let n=1;n<=K_N;n++){
     const K=kuralAt(n),t=K.raw.map(l=>l.join(' ')).join(' '),kt=(KROWS[n-1]||'').split('|').slice(0,2).join(' ');
-    const sp=trWith(spokenWord,t);let fold='';try{fold=deacc(skel(sp))}catch(e){}
-    KIDX.push({n,ta:taKey(K.cirs.join(''))+taKey(kt),en:(K.pope.join(' ')+' '+K.prose).toLowerCase(),lat:deacc(sp)+' '+deacc(trWith(isoWord,t))+' '+fold});
+    const sp=trWith(spokenWord,t),iso=trWith(isoWord,t);
+    KIDX.push({n,ta:taKey(K.cirs.join(''))+' '+taKey(kt),en:(K.pope.join(' ')+' '+K.prose).toLowerCase(),
+      words:[...sp.split(' '),...iso.split(' ')].map(deacc),lat:deacc(sp)+' '+deacc(iso),fold:deacc(skel(sp))});
   }
   return KIDX;
 }
 function libSearch(q){
-  q=q.trim();const out={chs:[],ks:[]};if(!q)return out;
+  q=searchQuery(q);const out={chs:[],ks:[]};if(!q)return out;
   if(/^\d+$/.test(q)){const n=+q;if(n>=1&&n<=K_N)out.ks.push(n);if(n>=1&&n<=K_CH)out.chs.push(n);return out}
   const I=kIndex();
   if(/[஀-௿]/.test(q)){
@@ -3760,13 +3797,22 @@ function libSearch(q){
     return out;
   }
   const words=q.toLowerCase().split(/[^a-z']+/).filter(w=>w.length>1),lat=deacc(q);
-  let latF='';try{latF=deacc(skel(q))}catch(e){}
+  const latF=deacc(skel(q)),partial=[],similar=[];
   const wordRes=words.map(w=>new RegExp('\\b'+w.replace(/[^a-z']/g,'')));
-  for(let c=1;c<=K_CH;c++){const e=KCH[c-1][1].toLowerCase();if(words.length&&words.every(w=>e.includes(w)))out.chs.push(c)}
+  for(let c=1;c<=K_CH;c++){
+    const [title,en]=KCH[c-1];
+    const match=lat.length>=4&&(deacc(isoWord(title)).includes(lat)||deacc(spokenWord(title)).includes(lat));
+    if(match||(words.length&&words.every(w=>en.toLowerCase().includes(w))))out.chs.push(c);
+  }
   I.forEach(x=>{
     const inEn=words.length&&wordRes.every(re=>re.test(x.en));
-    if(inEn||(lat.length>=4&&x.lat.includes(lat))||(latF.length>=4&&x.lat.includes(latF)))out.ks.push(x.n);
+    // Exact readings like "karka" should come before a similar sound in the
+    // middle of a longer word, even if that kural has a smaller number.
+    if(inEn||(lat.length>=3&&x.words.includes(lat)))out.ks.push(x.n);
+    else if(lat.length>=4&&x.lat.includes(lat))partial.push(x.n);
+    else if(latF.length>=4&&x.fold.includes(latF))similar.push(x.n);
   });
+  out.ks.push(...partial,...similar);
   return out;
 }
 function markEn(s,q){
@@ -3778,22 +3824,72 @@ function markEn(s,q){
   return h+esc(str.slice(last));
 }
 const stageChip=n=>{const s=kStage(n);return s?`<span class="kst s${s}">${s===4?ICON.pearl:''}<span>${PHASE[s]}</span></span>`:''};
-function resultsHTML(q){
-  const r=libSearch(q),max=40;
-  if(!r.chs.length&&!r.ks.length)return `<p class="muted lib-none">Nothing matches “${esc(q)}”. Try a kural number, a Tamil word, or an English word such as <em>learning</em>.</p>`;
-  const isEn=!/[஀-௿\d]/.test(q);
-  return `${r.chs.length?`<h2 class="lib-rh">Chapters</h2><div class="chs">${r.chs.slice(0,12).map(chCard).join('')}</div>`:''}
-    ${r.ks.length?`<h2 class="lib-rh">Kurals <span class="muted small tnum">${r.ks.length>max?`first ${max} of ${r.ks.length}`:r.ks.length}</span></h2>
-    <div class="kres-list">${r.ks.slice(0,max).map(n=>{const K=kuralAt(n),C=chapterAt(K.ch);
-      let en='';
-      if(isEn){const p=K.pope.join(' '),pl=p.toLowerCase(),qw=q.toLowerCase().split(/[^a-z']+/).filter(w=>w.length>1);en=!K.prose||(qw.length&&qw.every(w=>pl.includes(w)))?markEn(p,q):markEn(K.prose,q)}
-      return `<a class="kres" href="#kural-${n}"><span class="kres-n tnum">${n}</span><span class="kres-t"><span class="kres-ta" lang="ta">${kLinesHTML(K)}</span>${en?`<span class="kres-en">${en}</span>`:''}<span class="kres-ch muted small">Chapter ${K.ch} · <span lang="ta">${esc(C.ta)}</span></span></span>${stageChip(n)}</a>`}).join('')}</div>`:''}`;
+function libraryMatches(q,stage,saved){
+  const r=q.trim()?libSearch(q):{chs:[],ks:Array.from({length:K_N},(_,i)=>i+1)};
+  if(stage!==''||saved){
+    r.chs=[];
+    r.ks=r.ks.filter(n=>(stage===''||kStage(n)===+stage)&&(!saved||isSaved(n)));
+  }
+  return r;
+}
+function resultHTML(n,q){
+  const K=kuralAt(n),C=chapterAt(K.ch);
+  let detail='',text=kLinesHTML(K);
+  if(/[஀-௿]/.test(q)){
+    const key=taKey(q);
+    text=K.lines.map(line=>line.map(w=>taKey(w).includes(key)?`<mark>${esc(w)}</mark>`:esc(w)).join(' ')).join('<br>');
+  }
+  if(q&&!/[஀-௿\d]/.test(q)){
+    const pope=K.pope.join(' ');
+    const match=[K.prose,pope].find(line=>line&&markEn(line,q).includes('<mark>'));
+    if(match&&!prefs.taOnly)detail=`<span class="kres-en">${markEn(match,q)}</span>`;
+    else if(prefs.tr!=='off')detail=`<span class="tr small">${kGuideHTML(K)}</span>`;
+  }
+  return `<a id="result-${n}" class="kres" href="#kural-${n}">
+    <span class="kres-n tnum">${n}${isSaved(n)?`<span class="marked">${ICON.bookmark}<span class="sr">Saved</span></span>`:''}</span>
+    <span class="kres-t"><span class="kres-ta" lang="ta">${text}</span>${detail}
+      <span class="kres-ch muted small">Chapter ${K.ch} · ${ta(C.ta)}</span></span>${stageChip(n)}</a>`;
+}
+function resultsHTML(q,r){
+  if(!r.chs.length&&!r.ks.length){
+    if(libSaved&&!savedCount())return `<p class="lib-none">Use <b>Save</b> on a kural or chapter page to bookmark a couplet here.</p>`;
+    return `<p class="muted lib-none">${q?`No results for “${esc(q)}”.`:'No kurals match.'} ${libStage||libSaved?'Clear the filters to search all kurals.':'Try a kural number, a Tamil word or an English word such as <em>learning</em>.'}</p>`;
+  }
+  const nav=r.ks.length>RESULTS_PER_PAGE;
+  const from=libPage*RESULTS_PER_PAGE,ns=r.ks.slice(from,from+RESULTS_PER_PAGE);
+  const pageButtons=nav?`<div class="lib-pages">
+    <button type="button" class="btn small" data-page="-1"${from?'':' disabled'}>Previous</button>
+    <span class="muted small tnum">${from+1}–${from+ns.length} of ${r.ks.length}</span>
+    <button type="button" class="btn small" data-page="1"${from+ns.length===r.ks.length?' disabled':''}>Next</button>
+  </div>`:'';
+  return `${r.chs.length?`<h2 class="lib-rh">Chapters · ${r.chs.length}</h2>
+      <div class="chs">${r.chs.slice(0,6).map(chCard).join('')}</div>
+      ${r.chs.length>6?`<details class="more-chapters"><summary>Show ${r.chs.length-6} more chapters</summary>
+        <div class="chs">${r.chs.slice(6).map(chCard).join('')}</div></details>`:''}`:''}
+    ${ns.length?`<section aria-labelledby="matchH">
+      <h2 id="matchH" class="lib-rh" tabindex="-1">Kurals · ${r.ks.length}</h2>
+      ${pageButtons}<div class="kres-list">${ns.map(n=>resultHTML(n,q)).join('')}</div>${pageButtons}
+    </section>`:''}`;
 }
 function runLibSearch(){
-  const q=($('#libQ')||{}).value||'';libQ=q;
-  const res=$('#libRes'),br=$('#libBrowse');if(!res||!br)return;
-  if(!q.trim()){res.innerHTML='';res.hidden=true;br.hidden=false;return}
-  res.innerHTML=resultsHTML(q);res.hidden=false;br.hidden=true;
+  clearTimeout(libT);
+  const input=$('#libQ');if(!input)return;
+  libQ=input.value;
+  const res=$('#libRes'),browse=$('#libBrowse'),live=$('#libStatus');
+  const active=libActive();
+  res.hidden=!active;browse.hidden=active;$('#libReset').hidden=!active;
+  if(!active){res.innerHTML='';live.textContent='';return}
+  const q=searchQuery(libQ),r=libraryMatches(q,libStage,libSaved);
+  const pages=Math.ceil(r.ks.length/RESULTS_PER_PAGE);
+  libPage=Math.max(0,Math.min(libPage,pages-1));
+  res.innerHTML=resultsHTML(q,r);
+  live.textContent=`${r.chs.length} chapters, ${r.ks.length} kurals${pages>1?`, page ${libPage+1} of ${pages}`:''}.`;
+}
+function resetLibrary(){
+  libQ=libStage='';libSaved=false;libPage=0;
+  $('#libQ').value='';$('#libStage').value='';
+  $('#libSaved').setAttribute('aria-pressed','false');
+  runLibSearch();$('#libQ').focus();
 }
 
 /* ───────────── pages ───────────── */
@@ -3810,7 +3906,7 @@ function anchorCardHTML(){
   const c=ancCh();
   if(c){const C=chapterAt(c);return `<a class="kstrip" href="#ch-${c}"><span class="ks-ic">${ICON.target}</span><span class="ks-t"><b>Your anchor: chapter ${c}</b><span class="muted small"><span lang="ta">${esc(C.ta)}</span> · ${esc(C.en)} · ${chTested(c)} of 10 tested</span></span><span class="ks-go" aria-hidden="true">→</span></a>`}
   const s=suggestAnchors(3);
-  return `<div class="panel anc-pick"><p><b>Choose an anchor chapter.</b> The method takes up one idea at a time: one chapter, until its ten kurals are yours. These have the most recurring words, so they are the gentlest start:</p>
+  return `<div class="anc-pick"><h2>Choose an anchor chapter</h2><p class="muted small">Stay with one chapter for ten kurals. These three share the most words with the rest of the text.</p>
     <div class="chs">${s.map(x=>chCard(x.c)).join('')}</div></div>`;
 }
 function renderKural(){
@@ -3820,10 +3916,19 @@ function renderKural(){
     return `<button type="button" class="palb" data-pal="${i}" aria-pressed="${libPal===i}"><span class="palb-ta" lang="ta">${esc(p[0])}</span><span class="palb-en">${esc(p[1])} · ${PAL_CH[i][1]-PAL_CH[i][0]+1} chapters</span><span class="palb-bar"><i style="width:${(100*t/tot).toFixed(1)}%"></i></span><span class="palb-n muted tnum">${t} / ${tot} tested</span></button>`};
   app.innerHTML=`
   <header class="l-head"><p class="eyebrow">${ta('திருக்குறள்')} · The Kural</p><h1>All 1,330 kurals</h1>
-    <p class="lede">The whole text, chapter by chapter, for reading and reference. Learning happens one chapter at a time in your sittings: choose an anchor chapter here, and each sitting takes its next kural.</p></header>
-  <div class="stats four lib-stats">${[1,2,3,4].map(s=>`<div class="stat"><span class="num tnum">${cnt[s]}</span><span class="lab">${PHASE[s].toLowerCase()}</span></div>`).join('')}</div>
-  <form class="lib-search" id="libSearch" role="search"><span class="ls-ic">${ICON.search}</span><label class="sr" for="libQ">Search the Kural</label><input id="libQ" type="search" placeholder="Search: 391, கல்வி, karka, or learning" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(libQ)}"></form>
-  <div id="libRes" class="lib-res" aria-live="polite" hidden></div>
+    <p class="lede">Search by number, Tamil, English or a reading in English letters.</p></header>
+  <form class="lib-search" id="libSearch" role="search">
+    <span class="ls-ic">${ICON.search}</span><label class="sr" for="libQ">Search the Kural</label>
+    <input id="libQ" type="search" maxlength="160" placeholder="391, கல்வி, karka, learning" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(libQ)}">
+  </form>
+  <div class="lib-tools">
+    <button type="button" class="btn" id="libSaved" aria-pressed="${libSaved}">${ICON.bookmark} Saved · ${savedCount()}</button>
+    <label class="sr" for="libStage">Learning phase</label>
+    <select id="libStage">${[['','All phases'],...PHASE.map((label,i)=>[i,label+' · '+(i?cnt[i]:K_N-cnt.reduce((a,b)=>a+b,0))])].map(([id,label])=>`<option value="${id}"${String(id)===libStage?' selected':''}>${esc(label)}</option>`).join('')}</select>
+    <button type="button" id="libReset" class="linkbtn small" hidden>Clear all</button>
+  </div>
+  <p class="sr" role="status" id="libStatus"></p>
+  <div id="libRes" class="lib-res" hidden></div>
   <div id="libBrowse">
     <div class="lib-anc">${anchorCardHTML()}</div>
     <section class="sec lib-parts" aria-labelledby="palH"><h2 id="palH" class="sr">The three books</h2>
@@ -3834,10 +3939,11 @@ function renderKural(){
     </section>
   </div>
   <p class="credit muted small">Tamil text: the standard edition, from the open <a href="https://github.com/tk120404/thirukkural" target="_blank" rel="noopener">tk120404/thirukkural</a> data set (Apache License 2.0), with a few encoding faults repaired. English verse: G. U. Pope (1886). English prose: W. H. Drew (1840) and John Lazarus (1885). Both translations are in the public domain.</p>`;
-  if(libQ.trim())runLibSearch();
+  if(libActive())runLibSearch();
 }
 const shown=new Set();
 function kMeaningHTML(K){
+  if(prefs.taOnly)return '';
   if(prefs.hideEn&&!shown.has(K.n))return `<div class="kcard-try"><button type="button" class="btn small" data-kshow="${K.n}">${ICON.eye} Meaning</button><span class="muted small">Read it in Tamil first, and guess.</span></div>`;
   return `<p class="kcard-pope">${esc(K.pope[0])}<br>${esc(K.pope[1])}</p>${K.prose?`<p class="kcard-prose">${esc(K.prose)}</p>`:''}`;
 }
@@ -3847,7 +3953,7 @@ function kCard(K){
     <p class="kcard-ta" lang="ta">${kLinesHTML(K)}</p>
     ${prefs.tr==='off'?'':`<p class="tr kcard-tr">${kGuideHTML(K)}</p>`}
     <div id="km-${K.n}">${kMeaningHTML(K)}</div>
-    <div class="kcard-acts"><button type="button" class="btn small spk" data-say="${esc(kText(K))}">${SPK} Listen</button>
+    <div class="kcard-acts">${bookmarkButton(K.n)}<button type="button" class="btn small spk" data-say="${esc(kText(K))}">${SPK} Listen</button>
       <a class="btn small ghost" href="#kural-${K.n}">Open</a>${K.L?`<a class="btn small ghost" href="#k${K.n}">Worked lesson</a>`:''}</div>
   </article>`;
 }
@@ -3891,12 +3997,12 @@ function renderKuralPage(K){
   const cirs=K.lines.map((line,li)=>`<div class="k-line">${line.map((c,j)=>`<button type="button" class="cir" data-say="${esc(c)}"><span class="cir-ta" lang="ta">${esc(c)}</span><span class="cir-tr tr">${esc(tr(K.raw[li][j]))}</span></button>`).join('')}</div>`).join('');
   const cached=brkCached(K.n);
   app.innerHTML=`
-  <nav class="crumbs"><a href="#ch-${K.ch}">← Chapter ${K.ch}</a><a href="#kural" class="muted">All chapters</a></nav>
+  <nav class="crumbs"><a href="#ch-${K.ch}">← Chapter ${K.ch}</a><a href="#kural" class="muted">${libActive()?'Back to results':'All chapters'}</a></nav>
   <header class="l-head"><p class="eyebrow">${ta(P[0])} · ${ta(I[1])} · ${ta('அதிகாரம் '+K.ch)}</p><h1>Kural ${K.n}</h1>
     <p class="muted">Chapter ${K.ch}: <span lang="ta">${esc(C.ta)}</span>, ${esc(C.en)}</p></header>
   <div class="leaf"><span class="folio" title="Kural ${K.n} in Tamil numerals">${taNum(K.n)}<small>${K.n}</small></span>${cirs}</div>
-  <p class="meter">Tap a foot (${ta('சீர்')}) to hear it on its own.</p>
-  <div class="toolbar"><button type="button" class="btn spk" data-say="${esc(kText(K))}">${SPK} Listen</button><button type="button" class="btn spk" data-say="${esc(kText(K))}" data-slow="1">Slowly</button><span class="grow"></span>${segHTML()}</div>
+  <p class="meter spk">Tap a foot (${ta('சீர்')}) to hear it on its own.</p>
+  <div class="toolbar">${bookmarkButton(K.n)}<button type="button" class="btn spk" data-say="${esc(kText(K))}">${SPK} Listen</button><button type="button" class="btn spk" data-say="${esc(kText(K))}" data-slow="1">Slowly</button><span class="grow"></span>${segHTML()}</div>
   <div class="done-box" id="kStatus">${kStatusHTML(K)}</div>
   ${K.L?`<a class="kstrip lesson-link" href="#k${K.n}"><span class="ks-ic">${ICON.leaf}</span><span class="ks-t"><b>A worked lesson</b><span class="muted small">Word by word, its grammar and today's Tamil: ${esc(K.L.theme.toLowerCase())}.</span></span><span class="ks-go" aria-hidden="true">→</span></a>`:''}
   <section class="sec"><p class="eyebrow">${ta('மனனம்')} · Try first</p><h2>Your reading</h2><div id="kAttBox">${attemptHTML(K)}</div></section>
@@ -4054,6 +4160,7 @@ function renderLesson(L){
   <p class="meter">Two lines, seven feet (${ta('சீர்')}): four, then three. Tap a foot to see the words inside it.</p>
   <div class="cir-info" id="cirInfo" hidden></div>
   <div class="toolbar">
+    ${bookmarkButton(L.n)}
     <button type="button" class="btn spk" data-say="${esc(L.cirs.join(' '))}">${SPK} Listen</button>
     <button type="button" class="btn" id="splitBtn" aria-pressed="${prefs.split}">Split into words</button>
     <span class="grow"></span>${segHTML()}
@@ -5468,6 +5575,8 @@ const TAB_OF={lesson:'path',letters:'path',method:'sit',chapter:'kural',kread:'k
 function route(){
   let h=location.hash.replace('#','');let m;
   const pv=view,pk=curK;
+  clearTimeout(libT);
+  $('#toast')?.classList.remove('show');
   if(SES){endRunApply();closePlayer(true)}
   closeSheet();
   if(ALIAS[h])h=ALIAS[h];
@@ -5481,6 +5590,7 @@ function route(){
   if(aiCtl){aiCtl.abort();aiCtl=null}
   if(typeof askCtl!=='undefined'&&askCtl){askCtl.abort();askCtl=null}
   scrollId=view==='chapter'&&pv==='kread'&&pk&&pk.ch===curCh?'kc-'+pk.n:null;
+  if(view==='kural'&&pv==='kread'&&pk&&libActive())scrollId='result-'+pk.n;
   resetAsk=false;
   render(true);
 }
@@ -5491,7 +5601,14 @@ function render(top){
   $$('[data-tab]').forEach(a=>{a.dataset.tab===tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   ({sit:renderSit,path:renderPath,kural:renderKural,words:renderWords,record:renderRecord,method:renderMethod,letters:renderLetters,chapter:()=>renderChapter(curCh),kread:()=>renderKuralPage(curK),lesson:()=>renderLesson(cur)})[view]();
   refreshTop();scheduleSitRefresh();
-  if(top){window.scrollTo(0,0);if(scrollId){const el=document.getElementById(scrollId);scrollId=null;if(el)el.scrollIntoView({block:'center'})}}
+  document.title=($('h1',app)?.textContent||tab)+' · Kural Vazhi';
+  if(top){
+    const target=scrollId&&document.getElementById(scrollId);scrollId=null;
+    if(target){
+      (target.querySelector('a')||target).focus({preventScroll:true});
+      target.scrollIntoView({block:'center'});
+    }else{app.focus({preventScroll:true});window.scrollTo(0,0)}
+  }
 }
 function rerender(){const y=window.scrollY;render(false);window.scrollTo(0,y)}
 function onRemoteChange(){if(!SES)rerender();else refreshTop()}
@@ -5532,6 +5649,17 @@ document.addEventListener('click',e=>{
   const an=t.closest('[data-anchor]');if(an){setAnchor(+an.dataset.anchor);toast(`Chapter ${an.dataset.anchor} is your anchor. Each sitting takes its next kural.`);rerender();return}
   const rc=t.closest('[data-readch]');if(rc)return startRead(+rc.dataset.readch);
   const cs=t.closest('[data-chstudy]');if(cs)return startChapterStudy(+cs.dataset.chstudy);
+  const bookmark=t.closest('[data-bookmark]');if(bookmark)return toggleBookmark(bookmark);
+  const saved=t.closest('#libSaved');
+  if(saved){libSaved=!libSaved;libPage=0;saved.setAttribute('aria-pressed',String(libSaved));runLibSearch();return}
+  if(t.closest('#libReset'))return resetLibrary();
+  const page=t.closest('[data-page]');
+  if(page){
+    libPage+=+page.dataset.page;runLibSearch();
+    const heading=$('#matchH');
+    if(heading){heading.focus({preventScroll:true});heading.scrollIntoView({block:'start'})}
+    return;
+  }
   const sa=t.closest('[data-sayall]');if(sa){if(!sayLines(chKurals(+sa.dataset.sayall).map(n=>kText(kuralAt(n)))))toast('This device has no Tamil voice here.');return}
   const ks=t.closest('[data-kshow]');if(ks){const n=+ks.dataset.kshow;shown.add(n);const box=$('#km-'+n);if(box)box.innerHTML=kMeaningHTML(kuralAt(n));return}
   const ka=t.closest('[data-katt]');if(ka){const v=($('#kAtt')||{}).value||'';if(v.trim().length<2){toast('Write a word or two first, or choose “Show me first”.');return}saveAttempt(curK.n,v.trim());kHeard(curK.n);persist();rerender();return}
@@ -5549,7 +5677,7 @@ document.addEventListener('click',e=>{
   const w=t.closest('.w');if(w&&view==='lesson')return selectCir(+w.dataset.cs.split(',')[0]);
   if(t.closest('#splitBtn')){prefs.split=!prefs.split;savePrefs();$('#split').hidden=!prefs.split;$('#splitBtn').setAttribute('aria-pressed',String(prefs.split));return}
   const trb=t.closest('[data-tr]');if(trb){prefs.tr=trb.dataset.tr;savePrefs();rerender();return}
-  const pl=t.closest('[data-pal]');if(pl){libPal=+pl.dataset.pal;prefs.libPal=libPal;savePrefs();rerender();return}
+  const pl=t.closest('[data-pal]');if(pl){libPal=+pl.dataset.pal;prefs.libPal=libPal;savePrefs();rerender();$(`[data-pal="${libPal}"]`).focus({preventScroll:true});return}
   const cons=t.closest('[data-cons]');if(cons){selCons=cons.dataset.cons;$$('[data-cons]').forEach(b=>b.setAttribute('aria-pressed',String(b===cons)));$('#uyirmei').innerHTML=uyirmeiTiles(selCons);return}
   const wd=t.closest('[data-wdel]');if(wd){wdRemove(wd.dataset.wdel);rerender();return}
   const au=t.closest('[data-audit]');if(au)return startAudit();
@@ -5573,6 +5701,7 @@ document.addEventListener('change',e=>{
     if(k==='sfx'&&prefs.sfx)SFX.ok();
     if(k==='aiFree'){stopSay();decideSpeech()}
   }
+  else if(e.target.id==='libStage'){libStage=e.target.value;libPage=0;runLibSearch()}
   else if(e.target.id==='setTaOnly'){prefs.taOnly=e.target.checked;savePrefs();rerender()}
   else if(e.target.id==='impFile'){const f=e.target.files&&e.target.files[0];if(!f)return;
     f.text().then(txt=>{try{const s=migrate(JSON.parse(txt));if(!s)throw new Error('bad');
@@ -5582,12 +5711,15 @@ app.addEventListener('input',e=>{
   const id=e.target.id;
   if(id==='wordsQ')filterWords(e.target.value);
   else if(id==='famQ'){clearTimeout(famSearch._t);famSearch._t=setTimeout(()=>famSearch(e.target.value),150)}
-  else if(id==='libQ'){clearTimeout(libT);libT=setTimeout(runLibSearch,140)}
+  else if(id==='libQ'){libQ=e.target.value;libPage=0;clearTimeout(libT);libT=setTimeout(runLibSearch,140)}
 });
 app.addEventListener('submit',e=>{
   const f=e.target;e.preventDefault();
   if(f.id==='askForm'){const v=$('#askIn').value;if(v.trim())ask(v)}
-  else if(f.id==='libSearch'){const q=$('#libQ').value.trim();if(/^\d+$/.test(q)&&kuralAt(q)){libQ='';location.hash='#kural-'+(+q)}else{clearTimeout(libT);runLibSearch()}}
+  else if(f.id==='libSearch'){
+    runLibSearch();const q=searchQuery(libQ);
+    if(/^\d+$/.test(q)&&kuralAt(q)&&$('#result-'+(+q)))location.hash='#kural-'+(+q);
+  }
   else if(f.id==='keepForm'){const g=$('#keepG').value.trim();if(!g){$('#keepG').focus();return}wdAdd(keepSel,g,curK.n);persist();toast('Kept. It comes back for review.');keepSel=null;$('#keepBox').innerHTML=keepHTML(curK);refreshTop()}
   else if(f.dataset.gloss){const id=f.dataset.gloss,v=f.querySelector('input').value.trim();if(!v)return;const o=state.wd[id];if(o){o.g=v;o.t=Date.now();o.d=Date.now()+20*60e3;persist()}rerender()}
 });

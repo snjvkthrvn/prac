@@ -19,6 +19,7 @@ function renderLesson(L){
   <p class="meter">Two lines, seven feet (${ta('சீர்')}): four, then three. Tap a foot to see the words inside it.</p>
   <div class="cir-info" id="cirInfo" hidden></div>
   <div class="toolbar">
+    ${bookmarkButton(L.n)}
     <button type="button" class="btn spk" data-say="${esc(L.cirs.join(' '))}">${SPK} Listen</button>
     <button type="button" class="btn" id="splitBtn" aria-pressed="${prefs.split}">Split into words</button>
     <span class="grow"></span>${segHTML()}
