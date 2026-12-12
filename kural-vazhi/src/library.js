@@ -47,6 +47,9 @@ const foot=c=>c.replace(/[^஀-௿]/g,'');
 const ATT_LS='kural-vazhi:att:';
 // If storage is disabled the learner must still be able to reveal a meaning.
 const sessionReadings=new Map();
+// Drafts belong to this tab. A guide switch, a visit to another kural or a
+// background refresh must not submit or discard what someone is writing.
+const readingDrafts=new Map(),keepChoices=new Map(),keepDrafts=new Map();
 function getAttempt(n){
   if(sessionReadings.has(n))return sessionReadings.get(n);
   try{return localStorage.getItem(ATT_LS+n)}catch{return null}
@@ -330,8 +333,8 @@ function kStatusHTML(K){
 }
 function attemptHTML(K){
   const a=getAttempt(K.n);
-  if(a==null)return `<label class="fld"><span>What do you think it says? Any words you recognise, or a guess at the whole, in Tamil or English.</span><textarea id="kAtt" rows="3" placeholder="It seems to be about…"></textarea></label>
-    <div class="actions"><button type="button" class="btn primary" data-katt="${K.n}">Check my reading</button><button type="button" class="linkbtn" data-klook="${K.n}">Show me first</button></div>
+  if(a==null||readingDrafts.has(K.n))return `<label class="fld"><span>What do you think it says? Any words you recognise, or a guess at the whole, in Tamil or English.</span><textarea id="kAtt" rows="3" placeholder="It seems to be about…">${esc(readingDrafts.get(K.n)||'')}</textarea></label>
+    <div class="actions"><button type="button" class="btn primary" data-katt="${K.n}">Check my reading</button>${a==null?`<button type="button" class="linkbtn" data-klook="${K.n}">Show me first</button>`:`<button type="button" class="linkbtn" data-kcancel="${K.n}">Cancel</button>`}</div>
     <p class="muted small">Guessing before you look makes the meaning stick, even when the guess is wrong.</p>`;
   return `<div class="att-mine"><span class="label">Your reading</span><p>${a?esc(a):'<em>You looked first.</em>'}</p><button type="button" class="linkbtn small" data-kredo="${K.n}">Write it again</button></div>
     <figure class="kpope"><blockquote><p>${esc(K.pope[0])}<br>${esc(K.pope[1])}</p></blockquote><figcaption>Verse translation by G. U. Pope, 1886</figcaption></figure>
@@ -339,14 +342,15 @@ function attemptHTML(K){
     ${a&&aiOn()?`<div class="att-ai"><button type="button" class="btn small" data-kcrit="${K.n}">Ask Claude to question my reading</button><div class="answer" id="critOut" hidden></div></div>`:''}`;
 }
 function keepHTML(K){
-  const f=kFreq();
+  const f=kFreq(),kept=state.wd['w:'+keepChoices.get(K.n)];
+  if(kept&&!kept.x)keepChoices.delete(K.n);
+  const keepSel=keepChoices.get(K.n);
   return `<div class="col-feet">${[...new Set(K.cirs.map(foot))].map(w=>{const has=state.wd['w:'+w]&&!state.wd['w:'+w].x,n=f.get(w)||1;
     return `<button type="button" class="cf${has?' has':''}${keepSel===w?' on':''}" data-kpick="${esc(w)}" aria-pressed="${keepSel===w}"${has?' disabled':''}><span lang="ta">${esc(w)}</span>${has?'<small>in your words</small>':n>1?`<small>${n}× in the Kural</small>`:''}</button>`}).join('')}</div>
-    ${keepSel?`<form class="ask-row keep-row" id="keepForm"><label class="sr" for="keepG">What ${esc(keepSel)} means</label><input id="keepG" type="text" autocomplete="off" placeholder="What does ${esc(keepSel)} mean? In your own words"><button class="btn primary" type="submit">Keep</button></form>`:''}`;
+    ${keepChoices.has(K.n)?`<form class="ask-row keep-row" id="keepForm"><label class="sr" for="keepG">What ${esc(keepSel)} means</label><input id="keepG" type="text" autocomplete="off" value="${esc(keepDrafts.get(keepSel)||'')}" placeholder="What does ${esc(keepSel)} mean? In your own words"><button class="btn primary" type="submit">Keep</button></form>`:''}`;
 }
-let keepSel=null;
 function renderKuralPage(K){
-  const C=chapterAt(K.ch),P=KPAL[C.pal],I=KIYAL[C.iy],a=getAttempt(K.n);keepSel=null;
+  const C=chapterAt(K.ch),P=KPAL[C.pal],I=KIYAL[C.iy],a=getAttempt(K.n);
   const cirs=K.lines.map((line,li)=>`<div class="k-line">${line.map((c,j)=>`<button type="button" class="cir" data-say="${esc(c)}"><span class="cir-ta" lang="ta">${esc(c)}</span><span class="cir-tr tr">${esc(tr(K.raw[li][j]))}</span></button>`).join('')}</div>`).join('');
   const cached=brkCached(K.n);
   app.innerHTML=`
@@ -457,7 +461,7 @@ function paintBrk(text,done){
 }
 let brkCtl=null;
 async function breakDown(n){
-  const K=kuralAt(n),stop=$('#brkStop');if(!K||(getAttempt(n)||'').trim().length<2){toast('Write a word or two of your own reading first.');return}
+  const K=kuralAt(n),stop=$('#brkStop');if(!K||!(getAttempt(n)||'').trim()){toast('Write a word or two of your own reading first.');return}
   const cached=brkCached(n);
   if(cached){paintBrk(cached,true);return}
   if(!aiOn()){toast('Breakdowns need Claude, which is off or not available here.');return}

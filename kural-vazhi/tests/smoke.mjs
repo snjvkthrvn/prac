@@ -97,6 +97,45 @@ await withBrowser(async ({ js, go, wait, click, input, size, send }) => {
   await wait('view==="kread"');
   await click('[data-bookmark]');
   await check('removing a bookmark leaves learning progress alone', 'savedCount()===0 && !kp(391)');
+  await input('#kAtt','A first guess');
+  await click('[data-kpick]');
+  await input('#keepG','learn');
+  await click('[data-tr=iso]');
+  await check('changing guide keeps both drafts without submitting them', `document.querySelector('#kAtt').value==='A first guess'
+    && document.querySelector('#keepG').value==='learn' && getAttempt(391)===null && !wdLive().length`);
+  await go('#kural-392');
+  await check('another couplet has its own draft', 'document.querySelector("#kAtt").value===""');
+  await go('#kural-391');
+  await click('[data-katt]');
+  await click('[data-kredo]');
+  await input('#kAtt','Another guess');
+  await click('[data-kcancel]');
+  await check('cancel editing keeps the saved reading', 'getAttempt(391)==="A first guess"');
+  await click('#keepForm [type=submit]');
+  await js("wdAdd('உலகு','',1);wdAdd('முதல்','',1);persist()");
+  await go('#words');
+  await input('#wordsQ','learn');
+  await input('[data-gloss="w:முதல்"] input','first');
+  await input('[data-gloss="w:உலகு"] input','world');
+  await click('[data-gloss="w:உலகு"] [type=submit]');
+  await check('saving one gloss keeps sibling drafts and filters',
+    `document.querySelector('[data-gloss="w:முதல்"] input').value==='first' &&
+      document.querySelector('#wordsQ').value==='learn' && document.querySelectorAll('.wl:not([hidden])').length===1`);
+  await input('#wordsQ','');
+  const due = await js("state.wd['w:உலகு'].d");
+  await click('[data-wedit="w:உலகு"]');
+  await input('[data-gloss="w:உலகு"] input','the world');
+  await click('[data-gloss="w:உலகு"] [type=submit]');
+  await click('[data-wdel="w:உலகு"]');
+  await check('word removal takes effect', "!wdLive().includes('w:உலகு')");
+  await click('[data-wundo]');
+  await check('edit and undo preserve review timing',
+    `wdLive().includes('w:உலகு') && state.wd['w:உலகு'].d===${due} && state.wd['w:உலகு'].g==='the world'`);
+  await input('#famQ','அ');
+  await wait('!!document.querySelector("#moreFamily")');
+  await click('#moreFamily');
+  await check('single-letter families expand beyond sixty matches', `document.querySelectorAll('.fam-w').length>60
+    && document.activeElement.matches('.fam-w') && !document.querySelector('.fam-w[href$="undefined"]')`);
   await go('#record');
   const selectBackup = text => js(`(() => {
     const transfer=new DataTransfer(), field=document.querySelector('#impFile');

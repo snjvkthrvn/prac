@@ -96,6 +96,7 @@ function replaceProgress(data){
   const replacement={...data,replacedAt:Math.max(Date.now(),state.replacedAt+1)};
   if(!writeProgress(replacement))return false;
   state=replacement;unreadable=writeFailed=false;
+  if(typeof clearDrafts==='function')clearDrafts();
   setSaveNote();queueRemote();
   return true;
 }

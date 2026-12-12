@@ -181,48 +181,101 @@ function renderPath(){
 }
 
 /* ───────────── Words ───────────── */
+const glossDrafts=new Map(),removedWords=new Set();
+let wordQuery='',familyQuery='',familyLimit=60;
+function clearDrafts(){
+  readingDrafts.clear();keepChoices.clear();keepDrafts.clear();glossDrafts.clear();removedWords.clear();
+  wordQuery=familyQuery='';familyLimit=60;
+}
 function wordRow(id){
-  const w=state.wd[id],now=Date.now();
-  return `<div class="wl" data-q="${esc((w.ta+' '+(w.g||'')+' '+spokenWord(w.ta)).toLowerCase())}"><div class="wl-main"><span class="wl-ta" lang="ta">${esc(w.ta)}</span>${trSpan(w.ta)}</div>
-    <div class="wl-en">${w.g?esc(w.g):'<em class="muted">no gloss yet</em>'}${w.n?` <a class="muted small" href="#kural-${w.n}">· Kural ${w.n}</a>`:''}</div>
-    <span class="smeter" role="img" aria-label="Strength ${w.b||0} of 8">${[1,2,3,4,5,6,7,8].map(i=>`<i${i<=(w.b||0)?' class="on"':''}></i>`).join('')}</span>
-    ${w.g&&(w.d||0)<=now?'<span class="due">Due</span>':'<span></span>'}
-    <button type="button" class="icon" data-wdel="${esc(id)}" aria-label="Remove ${esc(w.ta)}">${ICON.x}</button></div>`;
+  const w=state.wd[id],ta=esc(w.ta),key=esc(id);
+  const source=w.n?`<a class="small" href="#kural-${w.n}">Kural ${w.n}</a>`:'';
+  const remove=`<button type="button" class="icon" data-wdel="${key}" aria-label="Remove ${ta}">${ICON.x}</button>`;
+  const search=esc([w.ta,w.g,spokenWord(w.ta),isoWord(w.ta)].join(' ').normalize('NFC').toLowerCase());
+  const attrs=`id="deck-${key}" data-q="${search}"`;
+  if(w.x)return `<div class="word-undo" ${attrs}><span role="status">Removed <b lang="ta">${ta}</b></span>
+    <button type="button" class="linkbtn" data-wundo="${key}" aria-label="Undo removal of ${ta}">Undo</button></div>`;
+  if(!w.g||glossDrafts.has(id)){
+    const draft=glossDrafts.get(id)??w.g??'';
+    return `<form class="ask-row gl-row" data-gloss="${key}" ${attrs}>
+      <label for="gl-${key}"><span class="gl-ta" lang="ta">${ta}</span><span class="sr"> meaning</span></label>${source}
+      <input id="gl-${key}" type="text" autocomplete="off" placeholder="It means…" value="${esc(draft)}" required>
+      <div class="gl-actions"><button class="btn small" type="submit">Save</button>
+      ${w.g?`<button type="button" class="linkbtn small" data-wcancel="${key}">Cancel</button>`:remove}</div></form>`;
+  }
+  return `<div class="wl" ${attrs}><div class="wl-main"><span class="wl-ta" lang="ta">${ta}</span>${trSpan(w.ta)}</div>
+    <div class="wl-en">${esc(w.g)} ${source}</div>
+    <div class="wl-progress"><span class="smeter" role="img" aria-label="Strength ${w.b||0} of 8">${[1,2,3,4,5,6,7,8].map(i=>`<i${i<=(w.b||0)?' class="on"':''}></i>`).join('')}</span>
+      ${(w.d||0)<=Date.now()?'<span class="due">Due</span>':''}</div>
+    <div class="gl-actions"><button type="button" class="linkbtn small" data-wedit="${key}" aria-label="Edit meaning of ${ta}">Edit</button>${remove}</div></div>`;
 }
 function renderWords(){
-  const live=wdLive().filter(id=>!state.wd[id].pat),todo=wdTodo().filter(id=>!state.wd[id].pat),due=wdDue().length,pats=PATTERNS.filter(P=>state.wd['p:'+P.id]&&!state.wd['p:'+P.id].x);
+  const live=wdLive().filter(id=>!state.wd[id].pat),due=wdDue().length,pats=PATTERNS.filter(P=>state.wd['p:'+P.id]&&!state.wd['p:'+P.id].x);
+  const rows=Object.keys(state.wd).filter(id=>!state.wd[id].pat&&(!state.wd[id].x||removedWords.has(id)));
+  const todo=rows.filter(id=>!state.wd[id].g),deck=rows.filter(id=>state.wd[id].g).sort((a,b)=>(state.wd[a].b||0)-(state.wd[b].b||0));
   app.innerHTML=`
   <header class="l-head"><p class="eyebrow">${ta('சொல்')} · Words</p><h1>Your words</h1>
-    <p class="lede">Words you chose from the kurals and glossed in your own words, the building blocks that recur all through the Kural, and a way to explore how one root branches across it.</p></header>
-  <div class="stats"><div class="stat"><span class="num tnum">${live.length-todo.length}</span><span class="lab">words with your gloss</span></div><div class="stat"><span class="num tnum">${due}</span><span class="lab">due for review</span></div><div class="stat"><span class="num tnum">${pats.length}<small>/${PATTERNS.length}</small></span><span class="lab">patterns learned</span></div></div>
+    <p class="lede">Keep words from each kural, write what they mean and practise them as they come up for review.</p></header>
+  <div class="stats"><div class="stat"><span class="num tnum">${live.filter(id=>state.wd[id].g).length}</span><span class="lab">words with your gloss</span></div><div class="stat"><span class="num tnum">${due}</span><span class="lab">due for review</span></div><div class="stat"><span class="num tnum">${pats.length}<small>/${PATTERNS.length}</small></span><span class="lab">patterns learned</span></div></div>
   ${due||kDue().length?`<div class="actions" style="margin-top:16px"><button type="button" class="btn primary" data-act="review">${ICON.redo} Review what is due</button></div>`:''}
-  ${todo.length?`<section class="sec"><p class="eyebrow">To gloss</p><h2>Words you marked while reading</h2><p class="gram-b">Write what each means, in your own words. Open its kural if you need the context.</p>
-    ${todo.map(id=>{const w=state.wd[id];return `<form class="ask-row gl-row" data-gloss="${esc(id)}"><span class="gl-ta" lang="ta">${esc(w.ta)}</span>${w.n?`<a class="small" href="#kural-${w.n}">Kural ${w.n}</a>`:''}<label class="sr" for="gl-${esc(id)}">Gloss for ${esc(w.ta)}</label><input id="gl-${esc(id)}" type="text" autocomplete="off" placeholder="It means…"><button class="btn small" type="submit">Save</button><button type="button" class="icon" data-wdel="${esc(id)}" aria-label="Remove">${ICON.x}</button></form>`}).join('')}</section>`:''}
+  ${todo.length?`<section class="sec"><p class="eyebrow">To gloss</p><h2>Words you marked while reading</h2><p class="gram-b">Write what each word means. Open its kural if you need the context.</p>
+    ${todo.map(wordRow).join('')}</section>`:''}
   <section class="sec"><p class="eyebrow">${ta('சொற்கள்')} · Your deck</p><h2>Words in review</h2>
-    ${live.length-todo.length?`<div class="ask-row" style="max-width:420px"><label class="sr" for="wordsQ">Search your words</label><input id="wordsQ" type="search" placeholder="Search in Tamil or English" autocomplete="off"></div>
-      <div class="wl-g">${live.filter(id=>state.wd[id].g).sort((a,b)=>(state.wd[a].b||0)-(state.wd[b].b||0)).map(wordRow).join('')}</div><p class="muted" id="wordsNone" hidden>No words match.</p>`
-      :`<div class="panel"><p>Your deck fills as you keep words from the kurals you study: in a sitting, or from any kural's page.</p></div>`}</section>
+    ${deck.length?`<div class="ask-row" style="max-width:420px"><label class="sr" for="wordsQ">Search your words</label><input id="wordsQ" type="search" placeholder="Search in Tamil or English" autocomplete="off" value="${esc(wordQuery)}"></div>
+      <div class="wl-g">${deck.map(wordRow).join('')}</div><p class="muted" id="wordsNone" hidden>No words match.</p>`
+      :`<div class="panel"><p>Keep a word from a <a href="#kural-${kuralAt(prefs.lastRead)?.n||1}">kural</a> and write its meaning to start your deck.</p></div>`}</section>
   <section class="sec"><p class="eyebrow">${ta('அடிப்படை')} · Building blocks</p><h2>The patterns that recur</h2>
     <p class="gram-b">Most feet of the Kural occur only once, but its endings and small words come back again and again. These are the commonest, with how often their commonest forms occur.</p>
     ${PLESSONS.map(PL=>`<div class="pl-group"><h3>${esc(PL.title)} <span class="muted small" lang="ta">${esc(PL.ta)}</span></h3>${PL.ids.map(id=>{const P=PBY[id],on=!!(state.wd['p:'+id]&&!state.wd['p:'+id].x);
       return `<details class="pat-d${on?' on':''}"><summary><span class="pat-form" lang="ta">${esc(P.form)}</span><span>${esc(P.name)}</span><span class="muted small tnum">${patternCount(id)}×</span>${on?`<span class="kst s3">${CHECK}<span>learned</span></span>`:''}</summary><p>${taWrap(P.body)}</p><div class="say-list">${P.ex.map(([w,n,g])=>`<div class="say-row"><span class="sw" lang="ta">${esc(w)}</span><span class="sg">${esc(g)} <a class="muted" href="#kural-${n}">· Kural ${n}</a></span><button type="button" class="icon spk" data-say="${esc(w)}" aria-label="Hear ${esc(w)}">${SPK}</button></div>`).join('')}</div></details>`}).join('')}</div>`).join('')}</section>
   <section class="sec"><p class="eyebrow">${ta('வேர்')} · Families</p><h2>How one root branches</h2>
     <p class="gram-b">Type the start of a word in Tamil, such as <span lang="ta">கல்</span> or <span lang="ta">அற</span>, to see every foot of the Kural that begins with it. Grouping a word with its relatives makes all of them easier to hold.</p>
-    <div class="ask-row" style="max-width:420px"><label class="sr" for="famQ">Start of a word, in Tamil</label><input id="famQ" type="search" placeholder="கல்" autocomplete="off" lang="ta"></div><div id="famOut" class="fam"></div></section>`;
+    <div class="ask-row" style="max-width:420px"><label class="sr" for="famQ">Start of a word, in Tamil</label><input id="famQ" type="search" placeholder="கல்" autocomplete="off" lang="ta" value="${esc(familyQuery)}"></div><div id="famOut" class="fam"></div></section>`;
+  filterWords(wordQuery);
+  if(familyQuery)famSearch(familyQuery);
 }
 function filterWords(q){
-  q=q.trim().toLowerCase();let any=false;
-  $$('.wl').forEach(r=>{const on=!q||r.dataset.q.includes(q);r.hidden=!on;if(on)any=true});
+  wordQuery=q;
+  const key=q.trim().normalize('NFC').toLowerCase();let any=false;
+  $$('.wl-g [data-q]').forEach(r=>{const on=!key||r.dataset.q.includes(key);r.hidden=!on;if(on)any=true});
   const n=$('#wordsNone');if(n)n.hidden=any;
 }
 function famSearch(q){
-  const out=$('#famOut');if(!out)return;q=taKey(q);
-  if(q.length<2){out.innerHTML='';return}
-  const f=kFreq(),hits=[...f.entries()].filter(([w])=>w.startsWith(q)).sort((a,b)=>b[1]-a[1]),first={};
-  for(let n=1;n<=K_N&&Object.keys(first).length<hits.length;n++)kuralAt(n).cirs.forEach(c=>{const w=foot(c);if(w.startsWith(q)&&!first[w])first[w]=n});
-  out.innerHTML=hits.length?`<p class="muted small">${hits.length} different feet begin with <span lang="ta">${esc(q)}</span>, ${hits.reduce((a,x)=>a+x[1],0)} times in all.</p><div class="fam-l">${hits.slice(0,60).map(([w,c])=>`<a class="fam-w" href="#kural-${first[w]}"><span lang="ta">${esc(w)}</span><small class="tnum">${c}×</small></a>`).join('')}</div>`:`<p class="muted small">No foot of the Kural begins with <span lang="ta">${esc(q)}</span>.</p>`;
+  const out=$('#famOut');if(!out)return;
+  const key=taKey(q);
+  if(!key){out.textContent=q.trim()?'Enter the beginning of a word in Tamil.':'';return}
+  const hits=[...kFreq()].filter(([w])=>w.startsWith(key)).sort((a,b)=>b[1]-a[1]);
+  const page=hits.slice(0,familyLimit);
+  out.innerHTML=hits.length?`<p class="muted small">${hits.length} different feet begin with <span lang="ta">${esc(key)}</span>, ${hits.reduce((a,x)=>a+x[1],0)} times in all.</p>
+    <div class="fam-l">${page.map(([w,c])=>`<a class="fam-w" href="#kural-${firstKural.get(w)}"><span lang="ta">${esc(w)}</span><small class="tnum">${c}×</small></a>`).join('')}</div>
+    ${hits.length>page.length?`<button type="button" class="btn small" id="moreFamily">Show ${Math.min(60,hits.length-page.length)} more</button>`:''}`:`<p class="muted small">No foot of the Kural begins with <span lang="ta">${esc(key)}</span>.</p>`;
 }
-
+function focusWord(id){
+  const row=document.getElementById('deck-'+id);
+  const control=row&&!row.hidden&&$('input,button',row);
+  (control||$('#wordsQ')||app).focus({preventScroll:true});
+}
+function changeWord(b){
+  const {wdel,wundo,wedit,wcancel}=b.dataset;
+  const id=wdel||wundo||wedit||wcancel,w=state.wd[id];if(!w)return;
+  if(wdel){wdRemove(id);removedWords.add(id)}
+  if(wundo){delete w.x;w.t=Date.now();persist();removedWords.delete(id)}
+  if(wedit)glossDrafts.set(id,w.g);
+  if(wcancel)glossDrafts.delete(id);
+  rerender();focusWord(id);
+}
+function saveGloss(form){
+  const id=form.dataset.gloss,field=$('input',form),text=field.value.trim(),w=state.wd[id];
+  if(!text){field.focus();toast('Write a meaning first.');return}
+  if(!w||w.x)return;
+  const isNew=!w.g;
+  if(isNew)w.d=Date.now()+20*60e3;
+  w.g=text;w.t=Date.now();glossDrafts.delete(id);persist();rerender();
+  const next=isNew&&$('.sec > .gl-row input');
+  if(next)next.focus({preventScroll:true});
+  else focusWord(id);
+  toast(isNew?'Saved for review.':'Meaning updated.');
+}
 /* ───────────── Record ───────────── */
 function sitCal(){
   const cells=[],d=new Date();d.setDate(d.getDate()-34);
@@ -358,7 +411,7 @@ const TAB_OF={lesson:'path',letters:'path',method:'sit',chapter:'kural',kread:'k
 function route(){
   let h=location.hash.replace('#','');let m;
   const pv=view,pk=curK;
-  clearTimeout(libT);
+  clearTimeout(libT);clearTimeout(famSearch._t);removedWords.clear();
   $('#toast')?.classList.remove('show');
   if(SES){endRunApply();closePlayer(true)}
   closeSheet();
@@ -445,11 +498,24 @@ document.addEventListener('click',e=>{
   }
   const sa=t.closest('[data-sayall]');if(sa){if(!sayLines(chKurals(+sa.dataset.sayall).map(n=>kText(kuralAt(n)))))toast('This device has no Tamil voice here.');return}
   const ks=t.closest('[data-kshow]');if(ks){const n=+ks.dataset.kshow;shown.add(n);const box=$('#km-'+n);if(box)box.innerHTML=kMeaningHTML(kuralAt(n));return}
-  const ka=t.closest('[data-katt]');if(ka){const v=($('#kAtt')||{}).value||'';if(v.trim().length<2){toast('Write a word or two first, or choose “Show me first”.');return}saveAttempt(curK.n,v.trim());kHeard(curK.n);persist();rerender();return}
-  const kl=t.closest('[data-klook]');if(kl){saveAttempt(curK.n,'');rerender();return}
-  const kr=t.closest('[data-kredo]');if(kr){saveAttempt(curK.n,null);rerender();return}
+  if(t.closest('[data-katt],[data-klook],[data-kcancel]')){
+    const n=curK.n;
+    if(t.closest('[data-katt]')){
+      const text=$('#kAtt').value.trim();
+      if(!text){toast('Write a word or two first.');$('#kAtt').focus();return}
+      saveAttempt(n,text);kHeard(n);persist();
+    }else if(t.closest('[data-klook]'))saveAttempt(n,'');
+    readingDrafts.delete(n);rerender();$('[data-kredo]').focus({preventScroll:true});return;
+  }
+  if(t.closest('[data-kredo]')){readingDrafts.set(curK.n,getAttempt(curK.n)||'');rerender();$('#kAtt').focus();return}
   const kc=t.closest('[data-kcrit]');if(kc)return aiInto($('#critOut'),critiquePrompt(curK,getAttempt(curK.n)||''));
-  const kp2=t.closest('[data-kpick]');if(kp2){keepSel=keepSel===kp2.dataset.kpick?null:kp2.dataset.kpick;$('#keepBox').innerHTML=keepHTML(curK);const g=$('#keepG');if(g)g.focus();return}
+  const kp2=t.closest('[data-kpick]');
+  if(kp2){
+    const word=kp2.dataset.kpick;
+    if(keepChoices.get(curK.n)===word)keepChoices.delete(curK.n);else keepChoices.set(curK.n,word);
+    $('#keepBox').innerHTML=keepHTML(curK);
+    ($('#keepG')||matchingControl(app,kp2))?.focus();return;
+  }
   const pkk=t.closest('[data-pickk]');if(pkk){const n=+pkk.dataset.pickk;pickPearl(BY_N[n]&&!nodeDone('k'+n)?{kind:'worked',n,id:'k'+n}:{kind:'kural',n,c:Math.ceil(n/10)});toast(`Kural ${n} is the next sitting's pearl.`);return}
   const skk=t.closest('[data-studyk]');if(skk)return studyKural(+skk.dataset.studyk);
   const bk=t.closest('[data-brk]');if(bk)return breakDown(+bk.dataset.brk);
@@ -459,10 +525,14 @@ document.addEventListener('click',e=>{
   const cir=t.closest('.cir');if(cir&&view==='lesson')return selectCir(+cir.dataset.c);
   const w=t.closest('.w');if(w&&view==='lesson')return selectCir(+w.dataset.cs.split(',')[0]);
   if(t.closest('#splitBtn')){prefs.split=!prefs.split;savePrefs();$('#split').hidden=!prefs.split;$('#splitBtn').setAttribute('aria-pressed',String(prefs.split));return}
-  const trb=t.closest('[data-tr]');if(trb){prefs.tr=trb.dataset.tr;savePrefs();rerender();return}
+  const trb=t.closest('[data-tr]');if(trb){prefs.tr=trb.dataset.tr;savePrefs();rerender();matchingControl(app,trb)?.focus({preventScroll:true});return}
   const pl=t.closest('[data-pal]');if(pl){libPal=+pl.dataset.pal;prefs.libPal=libPal;savePrefs();rerender();$(`[data-pal="${libPal}"]`).focus({preventScroll:true});return}
   const cons=t.closest('[data-cons]');if(cons){selCons=cons.dataset.cons;$$('[data-cons]').forEach(b=>b.setAttribute('aria-pressed',String(b===cons)));$('#uyirmei').innerHTML=uyirmeiTiles(selCons);updateSpeechControls($('#uyirmei'));return}
-  const wd=t.closest('[data-wdel]');if(wd){wdRemove(wd.dataset.wdel);rerender();return}
+  const wd=t.closest('[data-wdel],[data-wundo],[data-wedit],[data-wcancel]');if(wd)return changeWord(wd);
+  if(t.closest('#moreFamily')){
+    const next=familyLimit;familyLimit+=60;famSearch(familyQuery);
+    $$('.fam-w')[next]?.focus();return;
+  }
   const au=t.closest('[data-audit]');if(au)return startAudit();
   if(t.closest('[data-lift]')){liftHold();toast('The pause is lifted.');rerender();return}
   const a=t.closest('[data-act]');if(!a)return;
@@ -496,8 +566,14 @@ document.addEventListener('change',e=>{
 });
 app.addEventListener('input',e=>{
   const id=e.target.id;
-  if(id==='wordsQ')filterWords(e.target.value);
-  else if(id==='famQ'){clearTimeout(famSearch._t);famSearch._t=setTimeout(()=>famSearch(e.target.value),150)}
+  if(id==='kAtt')readingDrafts.set(curK.n,e.target.value);
+  else if(id==='keepG')keepDrafts.set(keepChoices.get(curK.n),e.target.value);
+  else if(id==='wordsQ')filterWords(e.target.value);
+  else if(id==='famQ'){
+    familyQuery=e.target.value;familyLimit=60;clearTimeout(famSearch._t);
+    famSearch._t=setTimeout(()=>famSearch(familyQuery),150);
+  }
+  else if(e.target.form?.dataset.gloss)glossDrafts.set(e.target.form.dataset.gloss,e.target.value);
   else if(id==='libQ'){libQ=e.target.value;libPage=0;clearTimeout(libT);libT=setTimeout(runLibSearch,140)}
 });
 app.addEventListener('submit',e=>{
@@ -507,8 +583,15 @@ app.addEventListener('submit',e=>{
     runLibSearch();const q=searchQuery(libQ);
     if(/^\d+$/.test(q)&&kuralAt(q)&&$('#result-'+(+q)))location.hash='#kural-'+(+q);
   }
-  else if(f.id==='keepForm'){const g=$('#keepG').value.trim();if(!g){$('#keepG').focus();return}wdAdd(keepSel,g,curK.n);persist();toast('Kept. It comes back for review.');keepSel=null;$('#keepBox').innerHTML=keepHTML(curK);refreshTop()}
-  else if(f.dataset.gloss){const id=f.dataset.gloss,v=f.querySelector('input').value.trim();if(!v)return;const o=state.wd[id];if(o){o.g=v;o.t=Date.now();o.d=Date.now()+20*60e3;persist()}rerender()}
+  else if(f.id==='keepForm'){
+    const g=$('#keepG').value.trim(),word=keepChoices.get(curK.n);
+    if(!g||!word){$('#keepG').focus();return}
+    wdAdd(word,g,curK.n);persist();toast('Kept. It comes back for review.');
+    keepChoices.delete(curK.n);keepDrafts.delete(word);
+    $('#keepBox').innerHTML=keepHTML(curK);refreshTop();
+    ($('#keepBox button:enabled')||$('[data-studyk]')).focus({preventScroll:true});
+  }
+  else if(f.dataset.gloss)saveGloss(f);
 });
 document.addEventListener('keydown',e=>{if(SES)return;if(e.key==='Escape'&&sheetEl)closeSheet()});
 

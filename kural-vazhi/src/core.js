@@ -116,6 +116,7 @@ function mergeRemote(data){
   if(r.replacedAt<state.replacedAt)return false;
   if(r.replacedAt>state.replacedAt){
     if(!completeSnapshot(data))return null;
+    if(typeof clearDrafts==='function')clearDrafts();
     if(state.legacy)r.legacy=state.legacy;
     state=r;return true;
   }

@@ -136,10 +136,15 @@ function patternCount(id){
   return PCOUNT[id]||0;
 }
 let KF=null;
+const firstKural=new Map();
 // how often each foot occurs in the Kural (punctuation stripped)
 function kFreq(){
   if(KF)return KF;KF=new Map();
-  for(let n=1;n<=K_N;n++)for(const c of kuralAt(n).cirs){const w=c.replace(/[^஀-௿]/g,'');if(w)KF.set(w,(KF.get(w)||0)+1)}
+  for(let n=1;n<=K_N;n++)for(const c of kuralAt(n).cirs){
+    const w=taKey(c);if(!w)continue;
+    if(!KF.has(w))firstKural.set(w,n);
+    KF.set(w,(KF.get(w)||0)+1);
+  }
   return KF;
 }
 
