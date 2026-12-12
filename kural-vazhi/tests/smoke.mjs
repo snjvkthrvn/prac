@@ -158,5 +158,23 @@ await withBrowser(async ({ js, go, wait, click, input, size, send }) => {
   await exit();
   await js('window.grant()');
   await check('a late microphone grant is released after exit', 'window.released && !recState && !SES');
+
+  // A blocked storage API must not leave a new learner stuck at "Try first".
+  await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: 'Storage.prototype.setItem=()=>{throw new DOMException("Storage full","QuotaExceededError")}',
+  });
+  await js('localStorage.clear()');
+  await send('Page.reload');
+  await wait('document.querySelector("#saveWarning")?.hidden===false');
+  await go('#kural-1');
+  await click('[data-klook]');
+  await check('readings remain usable when browser storage is full',
+    'writeFailed && !unreadable && getAttempt(1)==="" && !!document.querySelector(".kpope")');
+  await go('#record');
+  await selectBackup(snapshot);
+  await wait('!!pendingBackup');
+  await click('[data-act=restore-confirm]');
+  await check('a failed restore leaves the current session untouched',
+    '!nodeDone("s1") && !!pendingBackup && !document.querySelector("#saveWarning").hidden');
 });
 console.log('SMOKE PASS');

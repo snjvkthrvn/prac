@@ -55,14 +55,18 @@ function validProgress(s){
   return inRange(s.anc.c,K_CH)&&(!s.pick.kind||validLesson(s.pick))&&
     Array.isArray(s.gap.items)&&s.gap.items.every(validLesson);
 }
-function readBackup(text){
-  const raw=JSON.parse(text);
-  if(!progressMap(raw)||(raw.app!=null&&raw.app!=='kural-vazhi'))return null;
+function completeSnapshot(raw){
+  if(!progressMap(raw)||(raw.app!=null&&raw.app!=='kural-vazhi'))return false;
   // Earlier downloads are untagged v3 files. Never treat unrelated JSON,
   // or a partial account update, as a full replacement for a learner's work.
-  const required=raw.v===3?['kr','wd','done','miss','log','aud','gap','pick','anc']:
-    raw.v===2?['kr','words','done','miss','xp','ach']:null;
-  if(!required||!required.every(k=>progressMap(raw[k])))return null;
+  if(raw.v===2)return ['kr','words','done','miss','xp','ach'].every(k=>progressMap(raw[k]));
+  if(raw.v!==3)return false;
+  const required=raw.app||raw.replacedAt!=null?SYNC_F:['kr','wd','done','miss','log','aud','gap','pick','anc'];
+  return required.every(k=>progressMap(raw[k]));
+}
+function readBackup(text){
+  const raw=JSON.parse(text);
+  if(!completeSnapshot(raw))return null;
   const progress=migrate(raw);
   return validProgress(progress)?progress:null;
 }
@@ -74,7 +78,9 @@ function loadProgress(){
     const raw=localStorage.getItem(LS);
     if(raw==null){writeFailed=!writeProgress(state);return}
     const old=JSON.parse(raw),s=migrate(old);
-    if(!validProgress(s)||(!old.v&&!old.done&&!old.cards&&!old.kr)){unreadable=true;return}
+    if(!validProgress(s)||(old.v===3?!completeSnapshot(old):!old.done&&!old.cards&&!old.kr&&!old.words)){
+      unreadable=true;return;
+    }
     state=s;
     if(old.v!==3){
       migrated=true;

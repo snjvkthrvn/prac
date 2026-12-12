@@ -110,10 +110,12 @@ function setSaveNote(){
   if(el)el.textContent=message||(remote?'Your progress syncs to your Claude account.':'Your progress is saved in this browser.');
 }
 function mergeRemote(data){
+  if(data?.app!=null&&data.app!=='kural-vazhi')return null;
   const r=migrate(data);
   if(!validProgress(r))return null;
   if(r.replacedAt<state.replacedAt)return false;
   if(r.replacedAt>state.replacedAt){
+    if(!completeSnapshot(data))return null;
     if(state.legacy)r.legacy=state.legacy;
     state=r;return true;
   }

@@ -186,10 +186,15 @@ run(`wdAdd('கல்','learn',391); markNode('s1',true); logAdd({n:1,f:300,l:30
   const exported=backupJSON(),original=JSON.stringify(state)`);
 ok('complete progress survives a backup round trip', run('JSON.stringify(readBackup(exported))===original'));
 eq('old untagged v3 backups still work', run(`readBackup(original).kr[391].p`), 1);
+ok('backups predating bookmarks still work', run(`(()=>{
+  const {replacedAt,saved,...old}=state;return readBackup(JSON.stringify(old)).kr[391].p===1;
+})()`));
 ok('previous v2 progress migrates', run(`readBackup(JSON.stringify({v:2,kr:{1:{s:1}},words:{},done:{},miss:{},xp:{},ach:{}})).kr[1].p===1`));
 for (const [why, json] of [
   ['an unrelated file', '{}'], ['a partial sync record', '{"v":3,"kr":{}}'],
   ['a different app', 'JSON.stringify({...state,app:"other"})'],
+  ['missing deck in a tagged backup', 'JSON.stringify({...state,app:"kural-vazhi",wd:null})'],
+  ['missing bookmarks in a tagged backup', 'JSON.stringify({...state,app:"kural-vazhi",saved:null})'],
   ['a future schema', 'JSON.stringify({...state,v:4})'],
   ['unknown verse', 'JSON.stringify({...state,kr:{1331:{p:1}}})'],
   ['malformed word', 'JSON.stringify({...state,wd:{"w:x":{ta:56}}})'],
@@ -200,6 +205,11 @@ for (const [why, json] of [
   ['invalid log key', 'JSON.stringify({...state,log:{"2026-11-01":{"constructor":{n:1}}}})'],
 ]) eq('reject ' + why, run('readBackup(' + (json.startsWith('{') ? JSON.stringify(json) : json) + ')'), null);
 ok('validation does not touch live progress', run('JSON.stringify(state)===original'));
+eq('reject a partial remote replacement',run('mergeRemote({v:3,replacedAt:Date.now(),kr:{}})'),null);
+ok('a partial replacement cannot clear the deck',run('JSON.stringify(state)===original'));
+run('localStorage.setItem(LS,JSON.stringify({v:3}));loadProgress();saveLocal()');
+ok('unreadable local progress is left untouched',run('unreadable && localStorage.getItem(LS)===JSON.stringify({v:3})'));
+run('unreadable=false;localStorage.setItem(LS,original);loadProgress()');
 run('const writeOk = localStorage.setItem;localStorage.setItem=()=>{throw Error("quota")}');
 eq('failed save cancels replacement',run('replaceProgress(emptyState())'),false);
 ok('failed save retains current progress',run('JSON.stringify(state)===original'));

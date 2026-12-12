@@ -247,7 +247,7 @@ function restorePreview(){
 }
 async function previewBackup(input){
   const file=input.files[0];if(!file)return;
-  input.value='';
+  input.value='';input.disabled=true;
   const box=$('#restoreReview');pendingBackup=null;
   box.textContent='Checking the backup…';
   try{
@@ -260,7 +260,7 @@ async function previewBackup(input){
   }catch{
     box.textContent='This file could not be read as a Kural Vazhi backup. Your progress is unchanged.';
     box.focus();
-  }
+  }finally{input.disabled=false}
 }
 function finishRestore(){
   if(!pendingBackup)return;
