@@ -1,0 +1,2 @@
+# build.py writes LF bytes and --check compares the generated page byte for byte.
+index.html text eol=lf

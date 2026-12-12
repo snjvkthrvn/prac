@@ -259,7 +259,12 @@ document.addEventListener('click',e=>{
   const sit=t.closest('[data-sit]');if(sit)return startSitting(sit.dataset.sit);
   const ln=t.closest('[data-len]');if(ln){prefs.len=ln.dataset.len;savePrefs();rerender();return}
   const br=t.closest('[data-breath]');if(br){prefs.breath=br.dataset.breath;savePrefs();rerender();return}
-  const th=t.closest('[data-theme]');if(th){prefs.theme=th.dataset.theme;savePrefs();applyPrefs();rerender();return}
+  const th=t.closest('button[data-theme]');
+  if(th){
+    prefs.theme=th.dataset.theme;savePrefs();applyPrefs();
+    $$('button[data-theme]').forEach(b=>b.setAttribute('aria-pressed',String(b===th)));
+    return;
+  }
   const st=t.closest('[data-study]');if(st){const P=pearlFrom(st.dataset.study);if(P)startQuick(P);return}
   const pk=t.closest('[data-pick]');if(pk){const P=pearlFrom(pk.dataset.pick);if(P){pickPearl(P);toast('That is the next sitting\'s pearl.');rerender()}return}
   const sk=t.closest('[data-skip]');if(sk){skipStage(+sk.dataset.skip,true);persist();rerender();return}
@@ -324,7 +329,7 @@ app.addEventListener('submit',e=>{
 document.addEventListener('keydown',e=>{if(SES)return;if(e.key==='Escape'&&sheetEl)closeSheet()});
 
 $$('[data-ic]').forEach(el=>{el.innerHTML=ICON[el.dataset.ic]||''});
-window.addEventListener('pagehide',()=>{if(SES){try{endRunApply()}catch(e){}persist()}});
+window.addEventListener('pagehide',e=>{if(SES&&!e.persisted){endRunApply();persist()}});
 route();
 if(!prefs.welcomed&&firstRun&&view==='sit')showWelcome();
 else if((migrated||state.legacy)&&!prefs.v3seen&&view==='sit')showRebuilt();

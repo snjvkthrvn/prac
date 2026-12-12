@@ -53,9 +53,9 @@ function gapQueue(g){
 }
 function reviewQueue(it){
   const q=[];
-  it.ks.forEach((n,i)=>{const K=kuralAt(n);q.push(i%3===0?exKType(K):i%3===1?exKComplete(K):exKOrder(K,true))});
+  it.ks.forEach((n,i)=>{const K=kuralAt(n),ex=i%3===0?exKType(K):i%3===1?exKComplete(K):exKOrder(K,true);q.push({...ex,review:true})});
   it.ws.forEach(id=>{const o=state.wd[id];if(!o)return;if(o.pat&&PBY[o.pat])q.push(exPatMeaning(PBY[o.pat],Math.floor(Math.random()*9),true));else q.push({t:'flash',id,wid:id,noRetry:true,strand:'l'})});
-  missKeys().filter(k=>!/^kq:/.test(k)||!it.ks.includes(+k.split(':')[2])).slice(0,3).forEach(k=>{const e=exFromKey(k);if(e)q.push(e)});
+  missKeys().filter(k=>!/^kq:/.test(k)||!it.ks.includes(+k.split(':')[2])).slice(0,3).forEach(k=>{const e=exFromKey(k);if(e)q.push({...e,noSeen:true})});
   return shuffle(q);
 }
 function itemQueue(it){
@@ -153,8 +153,9 @@ function sitHook(){
 function runMark(e){
   if(e.m==='pearl'){
     const P=e.p;
+    SES.pendingPearl=null;
     const failedWorked=P.kind==='worked'&&SES.kmap&&SES.kmap[P.n]&&!Object.values(SES.kmap[P.n]).every(Boolean);
-    const failedRun=SES.bad>SES.redeemed;
+    const failedRun=SES.bad-SES.redeemed>(SES.priorMisses||0);
     if(failedWorked||failedRun){SES.pearlFailed=P;persist();return}
     if(P.kind==='sound'||P.kind==='pattern'||P.kind==='worked')markNode(P.id||('k'+P.n),true);
     if(P.kind==='pattern'){const PL=PLESSONS.find(x=>x.id===P.id);PL.ids.forEach(id=>{const T=PBY[id];if(!state.wd['p:'+id]||state.wd['p:'+id].x)state.wd['p:'+id]={ta:T.form,g:T.gist,pat:id,b:0,d:Date.now()+DAY,t:Date.now()}})}
@@ -162,7 +163,7 @@ function runMark(e){
     SES.pearlDone=P;persist();
   }
   if(e.m==='teach'){
-    SES.teachStarted=true;SES.focusSecs=Math.min((Date.now()-SES.focusStart)/1000,(SES.plan.lens.focus+10)*60);clearInterval(tickT);
+    SES.teachStarted=true;clearInterval(tickT);
     let items=SES.studied.slice(-3);
     if(!items.length){const pool=SES.revK.length?SES.revK:kKnown();if(pool.length)items=[{kind:'kural',n:pick(pool)}]}
     const scr=items.map(it=>({t:'teach',it,strand:'o'}));
@@ -174,14 +175,19 @@ function runMark(e){
 function applyRun(){
   if(!SES||SES.applied||SES.kind==='audit')return;SES.applied=true;accrueStop();
   const R=SES,now=Date.now();
-  for(const k in R.kseen)kReview(+k,R.kseen[k]);
+  for(const k in R.kseen){
+    // Leaving after one correct answer does not finish the rest of a lesson.
+    if(R.kseen[k]&&R.pendingPearl&&R.pendingPearl.n===+k)continue;
+    kReview(+k,R.kseen[k]);
+  }
   if(R.smap)for(const sid in R.smap){const v=R.smap[sid];soundReview(sid,v.filter(Boolean).length>=Math.ceil(v.length/2))}
   if(state.pick&&state.pick.kind&&pearlDone(state.pick))state.pick={t:now};
   if(R.kind==='sitting'&&R.teachRes&&R.teachRes.length){const key=it=>it.kind==='kural'||it.kind==='worked'?'k'+it.n:it.id;
     const retested=new Set(R.teachRes.map(x=>key(x.it))),kept=gaps().filter(g=>!retested.has(key(g)));
     setGaps([...kept,...R.teachRes.filter(x=>x.gap).map(x=>x.it)])}
-  const f=R.kind==='sitting'?(R.focusSecs||(R.focusStart?Math.min((now-R.focusStart)/1000,(R.plan.lens.focus+10)*60):0)):Math.max(0,Math.min((now-R.start)/1000-(R.restSecs||0),3*3600));
-  logAdd({f,i:R.str.i,l:R.str.l,o:R.str.o,u:R.str.u,n:R.kind==='sitting'&&R.focusStart?1:0,w:R.w});
+  R.focusSecs=Math.min(R.focusSecs||0,R.kind==='sitting'?R.plan.lens.focus*60:3*3600);
+  const n=R.kind==='sitting'&&R.focusStart?1:0;
+  if(n||R.focusSecs)logAdd({f:R.focusSecs,...R.str,n,w:R.w});
   persist();
 }
 
@@ -317,7 +323,7 @@ SCREENS.gather={
     <h3 class="s-h">The focus block</h3>${planListHTML(SES.plan)}`,
   foot:()=>footWrap('','',contBtn(`Begin focusing · ${SES.plan.lens.focus} min`)),
   input:ev=>{if(ev.target.id==='gTarget')SES.target=ev.target.value.trim()||SES.plan.target},
-  onLeave:()=>{SES.focusStart=Date.now();SES.focusEnd=SES.focusStart+SES.plan.lens.focus*60e3;SES.lastReflect=Date.now();clearInterval(tickT);tickT=setInterval(tick,1000)}
+  onContinue:()=>{SES.focusStart=Date.now();SES.focusEnd=SES.focusStart+SES.plan.lens.focus*60e3;SES.lastReflect=Date.now();clearInterval(tickT);tickT=setInterval(tick,1000)}
 };
 SCREENS.reflect={
   body:()=>`<p class="ex-tag">The second observer</p><h2 class="ex-h">Step aside and watch your own mind for a moment</h2>
@@ -340,6 +346,7 @@ SCREENS.listen={
   },
   onShow:e=>{kHeard(e.K.n);addStudied(e.pearl||e.gap);if(speech&&prefs.auto){e.heard=1;setTimeout(()=>{if(SES&&SES.queue[SES.i]===e)say(kText(e.K))},250)}}
 };
+const hasGuess=e=>Object.values(e.g||{}).some(v=>v.trim());
 SCREENS.study={
   body:e=>{const L=e.L,f=e.fade,open=f==='full'||e.open,g=e.g||{};
     return `<p class="ex-tag">Worked example · ${esc(fadeLabel(f))}</p><h2 class="ex-h">${esc(L.theme)}</h2>
@@ -353,9 +360,16 @@ SCREENS.study={
     ${open?`<div class="wk-mean"><span class="label">Meaning</span><p>${esc(L.en)}</p><p class="ta-prose" lang="ta">${esc(L.ta)}</p></div>
       <div class="wk-gram"><h3>${esc(L.gram.t)}</h3><p>${esc(L.gram.b)}</p></div>
       <label class="fld"><span>Explain it to yourself: in a sentence, which word carries the main idea, and why?</span><textarea id="seIn" rows="2" placeholder="Saying it in your own words is what makes a worked example stick.">${esc(e.se||'')}</textarea></label>`:''}`},
-  foot:e=>footWrap('','',e.fade==='full'||e.open?contBtn():`<button type="button" class="btn primary big" data-pl="wopen"${e.g&&Object.values(e.g).some(v=>String(v).trim())?'':' disabled'}>Check my guesses</button>`),
+  foot:e=>footWrap('','',e.fade==='full'||e.open?contBtn():`<button type="button" class="btn primary big" data-pl="wopen"${hasGuess(e)?'':' disabled'}>Check my guesses</button>`),
   click:(a,b,e)=>{if(a==='wopen'){e.open=true;renderPlayer();return true}},
-  input:(ev,e)=>{const i=ev.target.dataset.wi;if(i!=null){e.g=e.g||{};e.g[i]=ev.target.value}if(ev.target.id==='seIn')e.se=ev.target.value}
+  input:(ev,e)=>{
+    const i=ev.target.dataset.wi;
+    if(i!=null){
+      e.g=e.g||{};e.g[i]=ev.target.value;
+      $('#player [data-pl="wopen"]').disabled=!hasGuess(e);
+    }
+    if(ev.target.id==='seIn')e.se=ev.target.value;
+  }
 };
 SCREENS.sstudy={
   body:e=>{const L=SOUND_LESSONS.find(x=>x.id===e.id);return `<p class="ex-tag">Stage 1 · Sound · ${ta(L.ta)}</p><h2 class="ex-h">${esc(L.title)}</h2>${soundStudyHTML(e.id)}`},
@@ -491,10 +505,10 @@ SCREENS.rest={
     <p class="muted">${e.done?'Today\'s work has had its quiet time to settle.':`For ${e.min} minutes take in nothing: eyes closed, or looking out of a window, or a slow walk. No phone, no feeds, no podcasts. This quiet is when today's work settles into memory, and when a stuck problem often comes loose.`}</p>
     <div class="rest-t tnum" id="restT" role="timer">${e.done?ICON.check:fmtTime(e.min*60)}</div></div>`,
   foot:e=>footWrap('','',e.done?contBtn('Finish'):SES&&SES.kind==='study'?`<button type="button" class="btn ghost" data-pl="continue">Skip the rest</button>`:`<button type="button" class="btn ghost" data-pl="continue" disabled>Resting…</button>`),
-  onShow:e=>{stopSay();clearInterval(tickT);const t0=Date.now(),total=e.min*60;e.done=false;e._t0=t0;SFX.bell();
+  onShow:e=>{stopSay();clearInterval(tickT);const t0=Date.now(),total=e.min*60;e.done=false;SFX.bell();
     clearInterval(restT);restT=setInterval(()=>{if(!SES||SES.queue[SES.i]!==e){clearInterval(restT);return}const left=Math.round(total-(Date.now()-t0)/1000),x=$('#restT');
       if(left<=0){clearInterval(restT);e.done=true;SFX.bell();renderPlayer();return}if(x)x.textContent=fmtTime(left)},1000)},
-  onLeave:e=>{clearInterval(restT);if(e._t0&&SES)SES.restSecs=(SES.restSecs||0)+(Date.now()-e._t0)/1000}
+  onLeave:()=>clearInterval(restT)
 };
 const STRAND_COL={i:'var(--s-i)',l:'var(--s-l)',o:'var(--s-o)',u:'var(--s-u)'};
 function strandBarsHTML(o,cap){
@@ -504,7 +518,7 @@ function strandBarsHTML(o,cap){
     <p class="sb-note muted small">The line marks an even quarter each, the balance the method aims for over a week.</p></figure>`;
 }
 SCREENS.summary={
-  body:()=>{const R=SES,mins=Math.round((R.kind==='sitting'?(R.focusSecs||0):(Date.now()-R.start)/1000)/60),gs=gaps(),P=R.pearlDone;
+  body:()=>{const R=SES,mins=Math.round(R.focusSecs/60),gs=gaps(),P=R.pearlDone;
     return `<div class="sum">${kolamSVG()}<h2 class="end-h">${R.kind==='sitting'?'Sitting complete':'Done'}</h2><p class="end-ta" lang="ta">${R.kind==='sitting'?'அமர்வு நிறைந்தது':'நிறைவு'}</p>
     <div class="sum-stats"><div><b class="tnum">${mins}</b><span>minutes of focus</span></div><div><b class="tnum">${R.ok}</b><span>answers right</span></div>${R.kind==='sitting'?`<div><b class="tnum">${R.w}</b><span>returns to the target</span></div>`:''}</div>
     ${P?`<p class="sum-p">${ICON.pearl} <span>Finished: <b>${esc(pearlInfo(P).title)}</b></span></p>`:''}

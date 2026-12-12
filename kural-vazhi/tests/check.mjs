@@ -9,7 +9,12 @@ const localStorage = {
   setItem: (k, v) => store.set(k, String(v)),
   removeItem: k => store.delete(k),
 };
-const sandbox = { console, setTimeout, clearTimeout, setInterval, clearInterval, Math, Date, JSON, localStorage };
+let now = Date.now();
+class Clock extends Date {
+  constructor(...args) { super(...(args.length ? args : [now])); }
+  static now() { return now; }
+}
+const sandbox = { console, setTimeout, clearTimeout, setInterval, clearInterval, Math, Date: Clock, JSON, localStorage };
 sandbox.window = sandbox;
 sandbox.globalThis = sandbox;
 sandbox.document = { body: { classList: { toggle() {} } }, addEventListener() {} };
@@ -70,7 +75,12 @@ run(`try{canListen=()=>false}catch(e){}`);
 }
 run(`state = emptyState(); soundReview('retro', false);`);
 ok('failed sound rating stays low and due soon', run(`state.snd.retro.b === 0 && state.snd.retro.d <= Date.now() + 11*60e3`));
-run(`soundReview('retro', true); soundReview('retro', true);`);
+run(`soundReview('retro', true)`);
+eq('immediate practice leaves a sound due for its retry', run('state.snd.retro.b'), 0);
+for (let i = 0; i < 2; i++) {
+  now = run('state.snd.retro.d');
+  run(`soundReview('retro', true)`);
+}
 ok('passed sound ratings advance the box', run(`state.snd.retro.b === 2`), JSON.stringify(run(`state.snd.retro`)));
 ok('lab queue has shadowing screens', run(`pronQueue().some(e => e.t === 'shadow')`));
 run(`state = emptyState(); accAdd('length'); accAdd('length');`);
@@ -97,10 +107,46 @@ ok('seers are 7 where overridden', run(`kuralAt(60).seers.length === 7 && kuralA
 // Gemini-review regressions
 run(`state = emptyState(); kHeard(1); kReview(1, true);`);
 eq('initial study reaches Tested (p2)', run(`kStage(1)`), 2);
-run(`kReview(1, true); kReview(1, true); kReview(1, true); kReview(1, true);`);
+for (const days of [1, 2, 4, 8]) {
+  const due = run('kOf(1).d');
+  eq(`spaced recall in ${days} day(s)`, due - now, days * 86400000);
+  now = due - 1;
+  run('kReview(1, true)');
+  eq('early practice keeps the scheduled recall', run('kOf(1).d'), due);
+  now = due;
+  run('kReview(1, true)');
+}
 ok('not assimilated after 4 spaced recalls', run(`!kAssim(1) && kp(1) === 3`));
+eq('last gap before assimilation is 16 days', run('kOf(1).d') - now, 16 * 86400000);
+now = run('kOf(1).d');
 run(`kReview(1, true);`);
 ok('assimilated after 5 spaced recalls', run(`kAssim(1) && kStage(1) === 4`));
+eq('only scheduled recalls count', run('kOf(1).r'), 5);
+
+// A missed due question must come back in the same review, before results
+// are saved. An immediate retry isn't a successful unaided recall.
+now = run('kOf(1).d');
+run(`{
+  const q = reviewQueue({ks:[1], ws:[]});
+  SES = {kind:'study', queue:[...q,{t:'summary'}], i:0, doneN:0, total:2, ok:0, bad:0, missed:[],
+    kseen:{}, kmap:{}, redeemed:0, str:{i:0,l:0,o:0,u:0}};
+  record(q[0],false);
+}`);
+ok('short review retries before summary', run('SES.queue[1].retry && SES.queue[2].t==="summary"'));
+run('SES.i++; record(SES.queue[1], true); applyRun()');
+eq('retry schedules a short follow-up', run('kOf(1).d') - now, 600000);
+eq('corrected recall does not count twice', run('kOf(1).r'), 5);
+run(`state = emptyState();
+  SES = {kind:'study', kseen:{66:true}, pendingPearl:{kind:'worked', n:66}, str:{i:0,l:0,o:0,u:0}};
+  kHeard(66); applyRun()`);
+eq('an unfinished lesson stays Heard', run('kp(66)'), 1);
+run(`state = emptyState(); SES = {kind:'study', kseen:{}, str:{i:0,l:0,o:0,u:0}}; accrueStart({strand:'l'})`);
+now += 90000;
+run('accrueStop(); accrueStart({t:"rest"})');
+now += 12 * 60000;
+run('applyRun(); applyRun()');
+eq('rest is excluded from study time', run('logOn(dayKey()).f'), 90);
+eq('closing the summary applies study time once', run('logOn(dayKey()).l'), 90);
 eq('WORKED covers all lessons', run(`WORKED.length`), 24);
 ok('S2_SEQ includes new lessons', run(`[7, 34, 131, 666].every(n => WORKED.includes(n))`));
 run(`state = emptyState(); mergeRemote({v:3, acc:{length:{n:2, t:Date.now()}}});`);
