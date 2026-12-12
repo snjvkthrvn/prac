@@ -421,7 +421,7 @@ SCREENS.study={
       return `<div class="wk-w"><div class="w-left"><span class="w-ta" lang="ta">${esc(w.t)}</span>${prefs.tr==='off'?'':`<span class="w-tr tr">${esc(tr(w.t))}</span>`}</div><div class="w-right">${hide
         ?`<label class="sr" for="wg${i}">Your guess for ${esc(w.t)}</label><input id="wg${i}" class="wk-guess" data-wi="${i}" placeholder="Your guess" autocomplete="off" value="${esc(g[i]||'')}">`
         :`<p class="w-g">${esc(w.g)}</p>${g[i]?`<p class="wk-yours">You guessed: ${esc(g[i])}</p>`:''}<p class="w-n">${esc(w.n)}</p>${w.m?`<p class="w-m"><span class="label">Today</span>${ta(w.m)}</p>`:''}`}</div></div>`}).join('')}</div>
-    ${open?`<div class="wk-mean"><span class="label">Meaning</span><p>${esc(L.en)}</p><p class="ta-prose" lang="ta">${esc(L.ta)}</p></div>
+    ${open?`<div class="wk-mean"><span class="label">Meaning</span>${prefs.taOnly?'':`<p>${esc(L.en)}</p>`}<p class="ta-prose" lang="ta">${esc(L.ta)}</p></div>
       <div class="wk-gram"><h3>${esc(L.gram.t)}</h3><p>${esc(L.gram.b)}</p></div>
       <label class="fld"><span>Explain it to yourself: in a sentence, which word carries the main idea, and why?</span><textarea id="seIn" rows="2" placeholder="Saying it in your own words is what makes a worked example stick.">${esc(e.se||'')}</textarea></label>`:''}`},
   foot:e=>footWrap('','',e.fade==='full'||e.open?contBtn():`<button type="button" class="btn primary big" data-pl="wopen"${hasGuess(e)?'':' disabled'}>Check my guesses</button>`),
@@ -459,32 +459,40 @@ SCREENS.pstudy={
   onShow:e=>{if(e.pearl||e.gap)addStudied(e.pearl||e.gap)}
 };
 SCREENS.attempt={
-  body:e=>{const K=e.K;return `<p class="ex-tag">${ta('மனனம்')} · Try first</p><h2 class="ex-h">What do you think Kural ${K.n} says?</h2>
-    ${kShow(K,1)}
-    ${e.open?`<div class="att-mine"><span class="label">Your reading</span><p>${e.text?esc(e.text):'<em>You looked first.</em>'}</p></div>
-      <figure class="kpope"><blockquote><p>${esc(K.pope[0])}<br>${esc(K.pope[1])}</p></blockquote><figcaption>G. U. Pope, 1886</figcaption></figure>
-      ${K.prose?`<figure class="kprose"><blockquote><p>${esc(K.prose)}</p></blockquote><figcaption>${proseBy(K.n)}</figcaption></figure>`:''}
-      <div class="att-rate" role="group" aria-label="How close were you?"><span class="small">How close were you?</span>${['Close','Partly','Far off'].map((l,i)=>`<button type="button" class="chip-btn" data-pl="arate" data-v="${i}" aria-pressed="${e.rate===i}">${l}</button>`).join('')}</div>
-      ${aiOn()&&e.text?`<div class="att-ai"><button type="button" class="btn small" data-pl="critique">Ask Claude to question my reading</button><div class="answer" id="critOut" hidden></div></div>`:''}`
-    :`<label class="fld"><span>Any words you recognise, or a guess at the whole. Tamil or English.</span><textarea id="attIn" rows="3" placeholder="It seems to be about…">${esc(e.text||'')}</textarea></label>
-      <p class="muted small">Guessing before you look makes the meaning stick, even when the guess is wrong.</p>`}`},
-  foot:e=>footWrap('','',e.open?contBtn():`<button type="button" class="btn ghost" data-pl="alook">Show me first</button><button type="button" class="btn primary big" data-pl="ashow"${(e.text||'').trim().length<2?' disabled':''}>Check my reading</button>`),
+  body:e=>{
+    const K=e.K;
+    const head=`<p class="ex-tag">${ta('மனனம்')} · Try first</p><h2 class="ex-h">What do you think Kural ${K.n} says?</h2>${kShow(K,1)}`;
+    if(!e.open)return head+`<label class="fld"><span>${prefs.taOnly?'Explain the couplet in your own Tamil.':'Write any words you recognise, or a guess at the whole, in Tamil or English.'}</span>
+      <textarea id="attIn" rows="3" placeholder="${prefs.taOnly?'இந்தக் குறள் சொல்வது…':'It seems to be about…'}">${esc(e.text||'')}</textarea></label>`;
+    const question=prefs.taOnly?'How clearly could you explain it?':'How close were you?';
+    const ratings=prefs.taOnly?['Clearly','Partly','Unsure']:['Close','Partly','Far off'];
+    return head+`<div class="att-mine"><span class="label">Your reading</span><p>${e.text?esc(e.text):'<em>You looked first.</em>'}</p></div>
+      ${translationHTML(K)}
+      <div class="att-rate" role="group" aria-label="${question}"><span class="small">${question}</span>${ratings.map((l,i)=>`<button type="button" class="chip-btn" data-pl="arate" data-v="${i}" aria-pressed="${e.rate===i}">${l}</button>`).join('')}</div>
+      ${aiOn()&&e.text?`<div class="att-ai"><button type="button" class="btn small" data-pl="critique">Ask Claude to question my reading</button><div class="answer" id="critOut" hidden></div></div>`:''}`;
+  },
+  foot:e=>footWrap('','',e.open?contBtn():`<button type="button" class="btn ghost" data-pl="${prefs.taOnly?'continue':'alook'}">${prefs.taOnly?'Skip':'Show me first'}</button><button type="button" class="btn primary big" data-pl="ashow"${(e.text||'').trim()?'':' disabled'}>${prefs.taOnly?'Save my reading':'Check my reading'}</button>`),
   click:(a,b,e)=>{
-    if(a==='ashow'||a==='alook'){if(a==='alook')e.text='';e.open=true;saveAttempt(e.K.n,e.text||'');renderPlayer();return true}
+    if(a==='ashow'||a==='alook'){
+      if(a==='alook')e.text='';
+      e.open=true;
+      if(e.text||!getAttempt(e.K.n))saveAttempt(e.K.n,e.text||'');
+      renderPlayer();return true;
+    }
     if(a==='arate'){e.rate=+b.dataset.v;renderPlayer();return true}
     if(a==='critique'){aiInto($('#critOut'),critiquePrompt(e.K,e.text));return true}
   },
-  input:(ev,e)=>{if(ev.target.id==='attIn'){e.text=ev.target.value;const b=$('#player [data-pl="ashow"]');if(b)b.disabled=e.text.trim().length<2}},
+  input:(ev,e)=>{if(ev.target.id==='attIn'){e.text=ev.target.value;const b=$('#player [data-pl="ashow"]');if(b)b.disabled=!e.text.trim()}},
   onShow:e=>addStudied({kind:'kural',n:e.K.n})
 };
 SCREENS.collect={
   body:e=>{const K=e.K,f=kFreq(),fs=e.L?e.L.words.filter(w=>!isAffix(w)).map(w=>({w:w.t,g:w.g})):[...new Set(K.cirs.map(foot))].map(w=>({w,g:''})),sel=e.sel||{};
     return `<p class="ex-tag">Gather the words worth keeping</p><h2 class="ex-h">Which words of Kural ${K.n} will you keep?</h2>
-    <p class="muted">Choose up to three. ${e.L?'Their glosses are filled in from the lesson; put them in your own words if you like.':'Write what each means in your own words, from your guess and the translation.'} Words that recur in the Kural are worth the most.</p>
+    <p class="muted">Choose up to three. ${e.L?'Edit the meanings from the lesson to make them your own.':'Write what each word means to you.'} You can finish these later in Words.</p>
     <div class="col-feet">${fs.map(({w,g})=>{const k=foot(w),has=state.wd['w:'+k]&&!state.wd['w:'+k].x,on=sel[k]!=null,n=f.get(k)||0;
       return `<button type="button" class="cf${on?' on':''}${has?' has':''}" data-pl="cf" data-w="${esc(k)}" data-g="${esc(g)}" aria-pressed="${on}"${has?' disabled':''}><span lang="ta">${esc(k)}</span>${has?'<small>in your words</small>':n>1?`<small>${n}× in the Kural</small>`:''}</button>`}).join('')}</div>
     ${Object.keys(sel).map(w=>`<label class="fld"><span><span lang="ta">${esc(w)}</span> means</span><input data-cg="${esc(w)}" value="${esc(sel[w])}" placeholder="In your own words" autocomplete="off"></label>`).join('')}
-    <details class="col-ref"><summary>See the meaning again</summary><p class="kcard-pope">${esc(K.pope.join(' '))}</p>${K.prose?`<p class="muted small">${esc(K.prose)}</p>`:''}</details>`},
+    ${prefs.taOnly?'':`<details class="col-ref"><summary>See the meaning again</summary>${translationHTML(K)}</details>`}`},
   foot:e=>footWrap('','',contBtn(Object.keys(e.sel||{}).length?'Keep these':'Skip')),
   click:(a,b,e)=>{if(a==='cf'){const w=b.dataset.w;e.sel=e.sel||{};if(e.sel[w]!=null)delete e.sel[w];else if(Object.keys(e.sel).length<3)e.sel[w]=b.dataset.g||'';SFX.tap();renderPlayer();return true}},
   input:(ev,e)=>{const w=ev.target.dataset.cg;if(w!=null)e.sel[w]=ev.target.value},
@@ -495,7 +503,7 @@ SCREENS.explain={
     <p class="muted">Write what it says and why it matters, as you would tell it. Tamil if you can; where a word is missing, say it another way in Tamil before you reach for English. Use one of its words if you can.</p>
     ${kShow(K,1)}
     <label class="sr" for="exIn">Your explanation</label><textarea id="exIn" class="ex-type" rows="5" placeholder="இந்தக் குறள் சொல்வது…">${esc(e.text||'')}</textarea>${dictBtn('exIn')}
-    ${aiOn()?`<div class="att-ai"><button type="button" class="btn small" data-pl="prompts"${(e.text||'').trim().length<15?' disabled':''}>Ask Claude for prompts, not answers</button><div class="answer" id="promptOut" hidden></div><p class="muted small">Claude will point at what to fix and let you fix it yourself. Then revise your text above.</p></div>`:`<details class="col-ref"><summary>Compare with the translation</summary><p class="kcard-pope">${esc(K.pope.join(' '))}</p></details>`}`},
+    ${aiOn()?`<div class="att-ai"><button type="button" class="btn small" data-pl="prompts"${(e.text||'').trim().length<15?' disabled':''}>Ask Claude for prompts</button><div class="answer" id="promptOut" hidden></div><p class="muted small">Use the prompts to revise your explanation above.</p></div>`:prefs.taOnly?'':`<details class="col-ref"><summary>Compare with the translation</summary><p class="kcard-pope">${esc(K.pope.join(' '))}</p></details>`}`},
   foot:()=>footWrap('','',contBtn('Done')),
   click:(a,b,e)=>{if(a==='prompts'){aiInto($('#promptOut'),outputPrompt(kuralAt(e.n),e.text));return true}},
   input:(ev,e)=>{if(ev.target.id==='exIn'){e.text=ev.target.value;const b=$('#player [data-pl="prompts"]');if(b)b.disabled=e.text.trim().length<15}}
@@ -622,7 +630,7 @@ function startAudit(){
 SCREENS.aintro={
   body:()=>`<p class="ex-tag">Assimilation audit</p><h2 class="ex-h">Prove it to yourself, without help</h2>
     <p>Every four to six weeks the method asks for an honest, unaided check, so fluent-feeling review cannot fool you. Three parts, about fifteen minutes, closed book, and no Claude:</p>
-    <ol class="aud-list"><li><b>Recall.</b> Write or say a few of your kurals from their meaning alone.</li><li><b>An unseen chapter.</b> Read a chapter you have never studied and mark every foot you do not know.</li><li><b>Explain.</b> Explain one kural for up to five minutes, in Tamil as far as you can.</li></ol>
+    <ol class="aud-list"><li><b>Recall.</b> Write a few of your kurals from ${prefs.taOnly?'their number and chapter':'their meaning'}.</li><li><b>An unseen chapter.</b> Read a chapter you have never studied and mark every foot you do not know.</li><li><b>Explain.</b> Explain one kural for up to five minutes, in Tamil as far as you can.</li></ol>
     <p class="muted small">If it shows gaps, new material pauses for a week while you reinforce what you have. You can lift that pause yourself.</p>`,
   foot:()=>footWrap('','',contBtn('Begin'))
 };

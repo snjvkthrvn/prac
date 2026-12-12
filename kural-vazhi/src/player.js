@@ -42,7 +42,7 @@ function kuralExercises(L){
     const ans=line.map(clean),others=extraTiles(ans,shuffle(LESSONS.filter(x=>x!==L)).flatMap(x=>x.cirs.map(clean)),2,false);
     ex.push({t:'build',prompt:`Put line ${li+1} back in order`,lang:'ta',tiles:shuffle([...ans,...others]),answers:[ans],answerText:ans.join(' '),explain:`Kural ${L.n}, line ${li+1}.`,strand:'l'});
   });
-  ex.push(exFromQ(Object.assign(qWhich(L),{key:'kq:w:'+L.n})));
+  ex.push(prefs.taOnly?exKWhich(kuralAt(L.n)):exFromQ(Object.assign(qWhich(L),{key:'kq:w:'+L.n})));
   return ex.map(e=>Object.assign(e,{kn:L.n}));
 }
 

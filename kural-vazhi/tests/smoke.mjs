@@ -266,6 +266,25 @@ await withBrowser(async ({ js, go, wait, click, input, size, send }) => {
   await check('the next sitting starts with the teach-back gap',
     'displayedPlan.items[0].kind==="gap" && displayedPlan.items[0].g.id==="s2"');
 
+  await go('#record');
+  await click('#setTaOnly');
+  await go('#kural-391');
+  await check('reading in Tamil keeps personal notes and hides the verse translation',
+    `document.querySelector('.att-mine').textContent.includes('A first guess') &&
+      !document.querySelector('.kpope,.kprose') && !!document.querySelector('.ta-prose')`);
+  await go('#kural-500');
+  await click('[data-studyk]');
+  await pl('continue');
+  await input('#attIn','என் கருத்து');
+  await pl('ashow');
+  await check('practice respects Tamil-only mode', '!document.querySelector("#player .kpope,#player .kprose") && getAttempt(500)==="என் கருத்து"');
+  await pl('continue');
+  await check('collection keeps translations hidden', '!document.querySelector(".scr-collect .col-ref")');
+  await pl('continue');
+  await check('two halves of the verse replace English cues',
+    '!!document.querySelector(".q-kural") && document.querySelectorAll(".ex-opt .ol[lang=ta]").length===4');
+  await exit();
+
   // A blocked storage API must not leave a new learner stuck at "Try first".
   await send('Page.addScriptToEvaluateOnNewDocument', {
     source: 'Storage.prototype.setItem=()=>{throw new DOMException("Storage full","QuotaExceededError")}',

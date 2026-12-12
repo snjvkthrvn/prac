@@ -43,7 +43,7 @@ function renderLesson(L){
   <section class="sec">
     <p class="eyebrow">${ta('பொருள்')} · Meaning</p>
     <h2>The couplet in plain words</h2>
-    <p class="en-mean">${esc(L.en)}</p>
+    ${prefs.taOnly?'':`<p class="en-mean">${esc(L.en)}</p>`}
     <div class="modern">
       <span class="label">In today's Tamil</span>
       <p class="ta-prose" lang="ta">${esc(L.ta)}</p>

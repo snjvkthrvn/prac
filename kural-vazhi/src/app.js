@@ -366,7 +366,7 @@ function renderRecord(){
       <div class="set-row"><div><b>Reading guide</b><p class="muted small">How Tamil is spelled out in English letters.</p></div><div>${segHTML()}</div></div>
       <div class="set-row"><div><b>Theme</b><p class="muted small">Auto follows your device.</p></div><div class="seg" role="group" aria-label="Theme">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,l])=>`<button type="button" data-theme="${k}" aria-pressed="${(prefs.theme||'auto')===k}">${l}</button>`).join('')}</div></div>
       ${tog('setHide','hideEn','Try before translations','In chapter pages, English stays hidden until you ask for it.')}
-      ${tog('setTaOnly','taOnly','Tamil only','No English in exercises and reading (Stage 4).')}
+      ${tog('setTaOnly','taOnly','Tamil-only kurals','Hide English couplet translations in reading and practice. Instructions and word notes stay bilingual.')}
       ${tog('setAi','aiFree','No Claude','Turns off every Claude feature, for bare-metal practice. Audits are always without Claude.')}
       ${tog('setSfx','sfx','Sounds','A soft tone for answers and a bell at the start and end of rest.')}
       ${tog('setAuto','auto','Play Tamil automatically','When a voice is available.')}

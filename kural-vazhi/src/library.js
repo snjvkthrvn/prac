@@ -68,7 +68,17 @@ function saveAttempt(n,text){
 /* ───────────── questions built from any kural ───────────── */
 const kOthers=K=>shuffle(chKurals(K.ch).filter(x=>x!==K.n).map(kuralAt));
 const kOpt=x=>({label:x,lang:'ta',sub:tr(x)});
+// Without translations, use the other half of the couplet as a cue.
+// The existing question keys still resolve during spaced review.
+function exKLine(K,which){
+  const line=k=>k.lines[which].join(' '),cue=k=>k.lines[1-which].join(' ');
+  const o=optsFrom(K,kOthers(K).filter(k=>cue(k)!==cue(K)),line);
+  return {t:'pick',prompt:which?'Which line comes next?':'Which line comes before this one?',
+    kural:esc(cue(K)),opts:o.map(k=>kOpt(line(k))),ans:o.indexOf(K),
+    explain:`Kural ${K.n} · ${ta(kText(K))}`,key:'kq:'+(which?'m':'w')+':'+K.n,kn:K.n,strand:'l'};
+}
 function exKWhich(K){
+  if(prefs.taOnly)return exKLine(K,0);
   const o=optsFrom(K,kOthers(K),kFirst);
   return{t:'pick',prompt:'Which kural says this?',quote:kMean(K),opts:o.map(x=>({label:kFirst(x),lang:'ta',sub:tr(x.raw[0].join(' '))})),ans:o.indexOf(K),
     explain:`Kural ${K.n} in full: ${ta(kText(K))}`,key:'kq:w:'+K.n,kn:K.n,strand:'l'};
@@ -77,7 +87,7 @@ function exKComplete(K){
   const c=Math.floor(Math.random()*K.cirs.length),right=K.cirs[c],o=optsFrom(right,shuffle(kOthers(K).flatMap(x=>x.cirs)),x=>x);
   let k=0;
   const html=K.lines.map(l=>l.map(()=>{const i=k++;return i===c?'<span class="blank" aria-label="missing foot"></span>':esc(K.cirs[i])}).join(' ')).join('<br>');
-  return{t:'pick',prompt:`Which foot completes Kural ${K.n}?`,kural:html,kuralEn:kMean(K),opts:o.map(kOpt),ans:o.indexOf(right),
+  return{t:'pick',prompt:`Which foot completes Kural ${K.n}?`,kural:html,kuralEn:prefs.taOnly?'':kMean(K),opts:o.map(kOpt),ans:o.indexOf(right),
     explain:`The whole kural: ${ta(kText(K))}`,key:'kq:c:'+K.n,kn:K.n,strand:'l'};
 }
 function exKOrder(K,whole){
@@ -90,11 +100,13 @@ function exKOrder(K,whole){
 // recall the whole kural: typed in Tamil or English letters, or spoken, and checked by sound
 function exKType(K,audit){
   const C=chapterAt(K.ch);
-  return{t:'typeta',prompt:audit?`Write the kural that says this`:`Write Kural ${K.n} from memory`,
-    cue:audit?`<span class="ex-quote">“${esc(kMean(K))}”</span><span class="muted small">Kural ${K.n}, chapter ${K.ch}: <span lang="ta">${esc(C.ta)}</span></span>`:`<span class="muted">Chapter ${K.ch}, <span lang="ta">${esc(C.ta)}</span>. It begins</span> <span lang="ta">${esc(K.cirs[0])}</span> …`,
+  const meaning=audit&&!prefs.taOnly?`<span class="ex-quote">“${esc(kMean(K))}”</span>`:'';
+  return{t:'typeta',prompt:meaning?'Write the kural that says this':`Write Kural ${K.n} from memory`,
+    cue:audit?`${meaning}<span class="muted small">Kural ${K.n}, chapter ${K.ch} · <span lang="ta">${esc(C.ta)}</span></span>`:`<span class="muted">Chapter ${K.ch}, <span lang="ta">${esc(C.ta)}</span>. It begins</span> <span lang="ta">${esc(K.cirs[0])}</span> …`,
     lang:'ta',accept:[kText(K)],answerText:kText(K),sim:true,key:audit?null:'kq:t:'+K.n,kn:K.n,strand:'l'};
 }
 function exKMeaning(K){
+  if(prefs.taOnly)return exKLine(K,1);
   const right=kMean(K),o=optsFrom(right,kOthers(K).map(kMean),x=>x);
   return{t:'pick',prompt:'What is this kural saying?',kural:`${esc(K.lines[0].join(' '))}<br>${esc(K.lines[1].join(' '))}`,
     opts:o.map(x=>({label:x})),ans:o.indexOf(right),
@@ -103,9 +115,9 @@ function exKMeaning(K){
 function exKChapter(K){
   const C=chapterAt(K.ch),others=shuffle([1,2,3,4,5,6,7,8,9,10].map(d=>((K.ch+d-1)%K_CH)+1)).slice(0,3).map(chapterAt);
   const o=optsFrom(C,[...others],x=>x.en);
-  return{t:'pick',prompt:'Which chapter does this kural belong to?',quote:kText(K),
-    opts:o.map(x=>({label:`${x.en} · `,lang:'en',sub:x.ta})),ans:o.indexOf(C),
-    explain:`Kural ${K.n} is in chapter ${K.ch}, ${esc(C.en)}.`,key:'kq:h:'+K.n,kn:K.n,strand:'l'};
+  return{t:'pick',prompt:'Which chapter does this kural belong to?',kural:kLinesHTML(K),
+    opts:o.map(x=>prefs.taOnly?kOpt(x.ta):{label:`${x.en} · ${x.ta}`}),ans:o.indexOf(C),
+    explain:`Kural ${K.n} is in chapter ${K.ch}, ${prefs.taOnly?ta(C.ta):esc(C.en)}.`,key:'kq:h:'+K.n,kn:K.n,strand:'l'};
 }
 function exFromKq(ty,n){
   const K=kuralAt(n);if(!K)return null;
@@ -331,14 +343,22 @@ function kStatusHTML(K){
   const due=o.d?(o.d<=Date.now()?'due for review now':`next review ${new Date(o.d).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}`):'';
   return `${stageChip(K.n)||'<span class="kst">New</span>'}<span class="small">${s>=3?`Strength ${o.b||0} of 8, ${due}.`:s===2?'Tested; it comes back soon for another try.':s===1?'Heard. Study it in a sitting to test it.':'Not studied yet.'}</span>`;
 }
+function translationHTML(K){
+  if(prefs.taOnly)return K.L?`<p class="ta-prose" lang="ta">${esc(K.L.ta)}</p>`:'';
+  return `<figure class="kpope"><blockquote><p>${esc(K.pope[0])}<br>${esc(K.pope[1])}</p></blockquote><figcaption>Verse translation by G. U. Pope, 1886</figcaption></figure>
+    ${K.prose?`<figure class="kprose"><blockquote><p>${esc(K.prose)}</p></blockquote><figcaption>Prose translation by ${proseBy(K.n)}</figcaption></figure>`:''}`;
+}
 function attemptHTML(K){
   const a=getAttempt(K.n);
+  if(prefs.taOnly&&(!a||readingDrafts.has(K.n)))return `<label class="fld"><span>Write what the kural means in your own Tamil.</span>
+    <textarea id="kAtt" rows="3" lang="ta" placeholder="இந்தக் குறள் சொல்வது…">${esc(readingDrafts.get(K.n)||'')}</textarea></label>
+    <div class="actions"><button type="button" class="btn primary" data-katt="${K.n}">Save my reading</button>${a?`<button type="button" class="linkbtn" data-kcancel="${K.n}">Cancel</button>`:''}</div>
+    <p class="muted small">English translations are hidden. Change this in <a href="#record">Record</a>.</p>`;
   if(a==null||readingDrafts.has(K.n))return `<label class="fld"><span>What do you think it says? Any words you recognise, or a guess at the whole, in Tamil or English.</span><textarea id="kAtt" rows="3" placeholder="It seems to be about…">${esc(readingDrafts.get(K.n)||'')}</textarea></label>
     <div class="actions"><button type="button" class="btn primary" data-katt="${K.n}">Check my reading</button>${a==null?`<button type="button" class="linkbtn" data-klook="${K.n}">Show me first</button>`:`<button type="button" class="linkbtn" data-kcancel="${K.n}">Cancel</button>`}</div>
     <p class="muted small">Guessing before you look makes the meaning stick, even when the guess is wrong.</p>`;
   return `<div class="att-mine"><span class="label">Your reading</span><p>${a?esc(a):'<em>You looked first.</em>'}</p><button type="button" class="linkbtn small" data-kredo="${K.n}">Write it again</button></div>
-    <figure class="kpope"><blockquote><p>${esc(K.pope[0])}<br>${esc(K.pope[1])}</p></blockquote><figcaption>Verse translation by G. U. Pope, 1886</figcaption></figure>
-    ${K.prose?`<figure class="kprose"><blockquote><p>${esc(K.prose)}</p></blockquote><figcaption>Prose translation by ${proseBy(K.n)}</figcaption></figure>`:''}
+    ${translationHTML(K)}
     ${a&&aiOn()?`<div class="att-ai"><button type="button" class="btn small" data-kcrit="${K.n}">Ask Claude to question my reading</button><div class="answer" id="critOut" hidden></div></div>`:''}`;
 }
 function keepHTML(K){
@@ -455,7 +475,7 @@ function paintBrk(text,done){
   out.innerHTML=`${o.split?`<div class="split"><p class="split-ta" lang="ta">${esc(o.split)}</p>${prefs.tr==='off'?'':`<p class="tr" style="margin:0">${esc(tr(o.split))}</p>`}</div>`:''}
     <div class="bws">${o.words.map(w=>`<div class="bw"><div class="w-left"><span class="w-ta" lang="ta">${esc(w.ta)}</span>${prefs.tr==='off'?'':`<span class="w-tr tr">${esc(tr(w.ta))}</span>`}</div><div class="w-right"><p class="w-g">${esc(w.g)}</p>${w.n?`<p class="w-n">${taWrap(w.n)}</p>`:''}</div><button type="button" class="icon spk" data-say="${esc(w.ta)}" aria-label="Hear ${esc(w.ta)}">${SPK}</button></div>`).join('')}</div>
     ${o.today?`<div class="modern"><span class="label">In today's Tamil</span><p class="ta-prose" lang="ta">${esc(o.today)}</p>${prefs.tr==='off'?'':`<p class="tr small">${esc(tr(o.today))}</p>`}<button type="button" class="btn small spk" data-say="${esc(o.today)}">${SPK} Listen</button></div>`:''}
-    ${o.meaning?`<p class="brk-mean"><span class="label">Meaning</span>${esc(o.meaning)}</p>`:''}
+    ${o.meaning&&!prefs.taOnly?`<p class="brk-mean"><span class="label">Meaning</span>${esc(o.meaning)}</p>`:''}
     ${o.note?`<p class="brk-note"><span class="label">Grammar</span>${taWrap(o.note)}</p>`:''}
     <p class="ask-note">${done?'Written by Claude. It can make mistakes, so compare it with the translations and your own reading.':'Claude is writing…'}</p>`;
 }

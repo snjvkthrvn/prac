@@ -113,6 +113,40 @@ ok('chapter question generates', run(`{const e = exKChapter(kuralAt(500)); e.t =
 ok('seer overrides cover anomalies', run(`{const want = [42,60,70,74,143,211,542,689,976,1081]; want.every(n => (SEER_OVERRIDES[n] || []).length === 7)}`));
 ok('seers are 7 where overridden', run(`kuralAt(60).seers.length === 7 && kuralAt(42).seers.length === 7`));
 
+// Check actual exercise data, including repeated words and irregular spacing.
+for (const tamilOnly of [false, true]) {
+  run('prefs.taOnly='+tamilOnly);
+  const problem = run(`(()=>{
+    for(let n=1;n<=K_N;n++){
+      const K=kuralAt(n);
+      const exercises=[...pearlQueue({kind:'kural',n}),exKType(K,true)];
+      if(K.L)exercises.push(...kuralExercises(K.L));
+      for(const e of exercises){
+        if(!e)return [n,'empty question'];
+        if(e.t==='pick'){
+          const labels=e.opts.map(o=>o.label);
+          if(labels.length<2||!labels[e.ans]||new Set(labels).size!==labels.length)return [n,e.key,'invalid choices'];
+          if(prefs.taOnly&&e.key.startsWith('kq:')&&e.opts.some(o=>o.lang!=='ta'))return [n,e.key,'English options'];
+        }
+        if(prefs.taOnly&&(e.quote||e.kuralEn||e.cue?.includes('ex-quote')))return [n,e.key,'translation shown'];
+        if(e.t==='build'){
+          const tiles=e.tiles.slice();
+          for(const word of e.answers[0]){
+            const i=tiles.indexOf(word);
+            if(i===-1)return [n,e.key,'missing tile',word];
+            tiles.splice(i,1);
+          }
+        }
+        if(e.t==='typeta'&&simTa(e.answerText,e.answerText)!==1)return [n,'recall mismatch'];
+        if(e.key&&!exFromKey(e.key))return [n,e.key,'cannot review'];
+      }
+    }
+    return null;
+  })()`);
+  eq('all 1,330 kurals generate solvable, reviewable exercises in '+(tamilOnly?'Tamil-only':'bilingual')+' mode',problem,null);
+}
+run('prefs.taOnly=false');
+
 // Gemini-review regressions
 run(`state = emptyState(); kHeard(1); kReview(1, true);`);
 eq('initial study reaches Tested (p2)', run(`kStage(1)`), 2);
