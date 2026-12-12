@@ -13,9 +13,23 @@
 </style>
 </head>
 <body>
+<svg class="symbols" width="0" height="0" aria-hidden="true">
+  <symbol id="flower" viewBox="0 0 64 64">
+    <g fill="none" stroke="currentColor" stroke-width="2.8">
+      <path d="M32 3C21 11 19 21 32 32S43 53 32 61C21 53 19 43 32 32S43 11 32 3Z"/>
+      <path d="M3 32C11 21 21 19 32 32S53 43 61 32C53 21 43 19 32 32S11 43 3 32Z"/>
+      <rect x="12" y="12" width="40" height="40" rx="14" transform="rotate(45 32 32)"/>
+    </g>
+    <g fill="currentColor">
+      <circle cx="15" cy="15" r="3"/><circle cx="49" cy="15" r="3"/>
+      <circle cx="15" cy="49" r="3"/><circle cx="49" cy="49" r="3"/>
+    </g>
+  </symbol>
+</svg>
+<a class="skip-link" href="#app">Skip to content</a>
 <header class="top">
   <div class="wrap top-in">
-    <a class="brand" href="#sit"><span class="brand-ta" lang="ta">குறள் வழி</span><span class="brand-en">Kural Vazhi</span></a>
+    <a class="brand" href="#sit"><svg width="40" height="40" aria-hidden="true"><use href="#flower"/></svg><span class="brand-ta" lang="ta">குறள் வழி</span><span class="brand-en">Kural Vazhi</span></a>
     <nav class="tabs" aria-label="Sections">
       <a href="#sit" data-tab="sit">Sit</a>
       <a href="#path" data-tab="path">Path</a>
@@ -26,7 +40,7 @@
     <div class="topstats" id="topStats"></div>
   </div>
 </header>
-<main id="app" class="wrap"></main>
+<main id="app" class="wrap" tabindex="-1"></main>
 <footer class="foot">
   <div class="wrap">
     <p id="saveNote">Your progress is saved in this browser.</p>

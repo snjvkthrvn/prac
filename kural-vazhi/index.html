@@ -145,14 +145,19 @@ p{margin:0 0 .8rem}
 
 /* header */
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-.top-in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding-block:10px}
-.brand{display:flex;align-items:baseline;gap:10px;text-decoration:none;color:var(--ink)}
+.symbols{position:absolute;pointer-events:none}
+.skip-link{position:fixed;left:16px;top:-100px;z-index:12;background:var(--surface);padding:12px}
+.skip-link:focus{top:12px}
+#app:focus{outline:none}
+.top-in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding-block:12px}
+.brand{display:grid;grid-template-columns:auto auto;align-items:center;gap:3px 10px;text-decoration:none;color:var(--ink)}
+.brand svg{grid-row:1/3;color:var(--accent)}
 .brand-ta{font:800 1.4rem/1 var(--f-display)}
-.brand-en{font:600 .72rem/1 var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
-.tabs{display:flex;gap:4px}
-.tabs a{padding:7px 13px;border-radius:999px;text-decoration:none;color:var(--ink-2);font-weight:600;font-size:.93rem}
-.tabs a:hover{color:var(--ink);background:var(--surface)}
-.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+.brand-en{font:600 .66rem/1 var(--f-body);letter-spacing:.21em;text-transform:uppercase;color:var(--ink-2)}
+.tabs{display:flex;gap:8px;align-self:stretch}
+.tabs a{display:grid;align-items:center;padding:6px 13px;text-decoration:none;color:var(--ink-2);font-weight:600;font-size:.94rem}
+.tabs a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:6px}
+.tabs a[aria-current="page"]{color:var(--accent);font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:8px}
 
 main{padding-block:28px 56px}
 .sec{margin-top:48px}
@@ -352,7 +357,6 @@ footer.foot p{margin:0 0 .4rem}
 
 /* header */
 .brand{flex:none;white-space:nowrap}
-@media (max-width:760px){.brand-en{display:none}}
 .top-in{flex-wrap:nowrap;max-width:1000px}
 .tabs{margin-left:auto}
 .topstats{display:flex;gap:2px;margin-left:6px}
@@ -564,7 +568,7 @@ body.no-speech .aud,body.no-speech .aud-i{display:none}
 .ex-type.ta-type{font:600 1.15rem/1.5 var(--f-ta)}
 
 /* ───────── the whole Kural: library, chapters, kural pages ───────── */
-@media (max-width:980px){.brand-en{display:none}}
+@media (max-width:980px){.brand-en{display:none}.brand svg{grid-row:1}}
 @media (min-width:761px) and (max-width:900px){.tabs a{padding:7px 8px;font-size:.9rem}}
 .ask-only{display:none}
 body.has-ask .ask-only{display:block}
@@ -671,25 +675,150 @@ body.ai-free .ask,body.ai-free .ask-only,body.ai-free .att-ai{display:none!impor
 .note-card{display:flex;gap:12px;align-items:flex-start;margin-top:16px;padding:14px 16px;border:1px solid var(--line);border-left:4px solid var(--turmeric);border-radius:12px;background:var(--surface)}
 .note-card>svg{flex:none;color:var(--turmeric)}
 .note-card p{margin:2px 0 6px}
-.sit-card{margin-top:22px;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
-.sit-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-.sit-top h2{margin:0}
-.sit-card>.muted{margin:8px 0 0}
-.proto{list-style:none;margin:12px 0 0;padding:0}
-.proto>li{display:grid;grid-template-columns:2rem minmax(0,1fr);gap:4px 10px;padding:10px 0;border-top:1px solid var(--line)}
-.pr-n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font:800 .85rem var(--f-display)}
-.pr-t{align-self:center;min-width:0}
-.proto .plan{grid-column:2}
-.plan{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
-.pl-it{display:grid;grid-template-columns:4.6rem minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--bg);border-left:4px solid var(--line)}
-.pl-it.s-i{border-left-color:var(--s-i)}.pl-it.s-l{border-left-color:var(--s-l)}.pl-it.s-o{border-left-color:var(--s-o)}.pl-it.s-u{border-left-color:var(--s-u)}
-.pl-it.later{opacity:.62}
-.pl-tag{font:700 .66rem var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+/* Today's sitting pairs a Tamil lesson preview with a choice of time. */
+#app[data-view="sit"]{max-width:1000px;padding-top:clamp(24px,4vw,44px)}
+.sit-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:24px}
+.sit-head h1{margin:8px 0 0}
+.method-link,.preview-link,.preview-label,.reading-caption,.begin{display:inline-flex;align-items:center;gap:8px}
+.method-link{font-size:.9rem;font-weight:600;text-decoration:none;white-space:nowrap}
+.method-link:hover,.preview-link:hover,.preview-label:hover{text-decoration:underline;text-underline-offset:4px}
+.method-link svg,.preview-link svg,.reading-caption svg,.focus-plan summary svg{width:18px;height:18px;flex:none}
+.sitting{display:grid;grid-template-columns:1.05fr 1fr;border:1px solid var(--line);border-radius:20px;background:var(--surface);overflow:hidden}
+.preview,.sit-options{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:clamp(24px,3.5vw,36px)}
+.preview{position:relative;isolation:isolate;overflow:hidden;background:#104d49;color:#f9f6e8}
+.preview-flower{position:absolute;width:260px;height:260px;right:-105px;top:-100px;color:#a5d7c1;opacity:.13;z-index:-1;pointer-events:none}
+.preview-label{color:#bbdfd5;font:700 .78rem/1.4 var(--f-body);text-transform:uppercase;letter-spacing:.1em;text-decoration:none}
+.preview-label svg{width:16px;height:16px}
+.preview h2{font-size:2rem;line-height:1.2;margin:16px 0 4px;text-wrap:balance}
+.preview p{font-size:.96rem;max-width:41ch;color:#d3e7df;margin:0}
+.preview .samples,.preview-verse{display:flex;align-items:center;justify-content:center;flex:1;width:100%;gap:20px;padding:32px 0}
+.sample{display:grid;justify-items:center;gap:12px;flex:1;min-width:0;position:relative;overflow-wrap:anywhere;text-align:center}
+.sample .spk{position:absolute;inset:0;display:flex;justify-content:flex-end;align-items:flex-end;background:transparent;cursor:pointer;border:none;color:#bbdfd5;border-radius:8px}
+.sample .spk:hover{background:#f3fffd12}
+.sample+.sample{border-left:1px solid #54827b}
+.sample [lang="ta"]{font:600 3.5rem/1.35 var(--f-kural);color:#f6dd99}
+.sample small{font-size:.95rem}
+.sample small:empty{display:none}
+.samples.forms{gap:8px;flex-wrap:wrap}
+.forms .sample{flex:1 0 40%;border:none}
+.forms .sample [lang="ta"]{font-size:1.25rem}
+.forms .sample .spk{position:static;justify-content:center}
+.preview-verse{justify-content:flex-start;text-decoration:none;color:#f6dd99}
+.preview-verse:hover span{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.preview-verse span,.reading-text{font:600 1.2rem/1.8 var(--f-kural);overflow-wrap:anywhere}
+.preview-link{color:#f9f6e8;padding:10px 0;border:none;background:transparent;cursor:pointer;font-weight:600;font-size:.95rem;margin-top:auto}
+.preview :focus-visible{outline-color:#f6dd99}
+.sit-options h2,.sit-below h2{margin:0 0 16px}
+.lengths{display:flex;gap:8px;width:100%}
+.lengths button{flex:1;min-width:0;cursor:pointer;display:grid;gap:3px;text-align:center;padding:10px 0;border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:.94rem;border-radius:10px;background:transparent}
+.lengths button span{font-size:.83rem;color:var(--ink-2);font-weight:500}
+.lengths button:hover{border-color:var(--accent)}
+.lengths button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft);color:var(--accent)}
+.lengths button[aria-pressed="true"] span{color:inherit}
+.protocol{list-style:none;margin:18px 0;padding:0;display:grid;width:100%;flex:1}
+.protocol li{display:grid;grid-template-columns:6.25rem minmax(0,1fr) auto;align-items:baseline;gap:8px;padding:6px 0;font-size:.9rem}
+.protocol li span{color:var(--ink-2);font-size:.85rem}
+.protocol li .tnum{white-space:nowrap}
+.sit-options .btn.begin{width:100%;justify-content:center;border-radius:10px;box-shadow:none;min-height:48px}
+.sit-options .begin:active{transform:translateY(1px)}
+.sit-options .begin svg{width:20px;height:20px}
+.focus-plan{grid-column:1/-1;border-top:1px solid var(--line);padding:0 clamp(16px,3.5vw,36px)}
+.focus-plan summary{display:flex;align-items:center;justify-content:space-between;padding:15px 0;margin:0;cursor:pointer;color:var(--accent);font-size:.92rem;font-weight:600}
+.focus-plan summary::-webkit-details-marker{display:none}
+.focus-plan[open] summary svg{transform:rotate(180deg)}
+.focus-plan .plan{margin-bottom:24px}
+.plan{list-style:none;margin:8px 0 0;padding:0;display:grid}
+.pl-it{display:grid;grid-template-columns:5.5rem minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.pl-tag{font:700 .72rem var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+.pl-it.s-l .pl-tag{color:var(--s-l)}.pl-it.s-i .pl-tag{color:var(--s-i)}.pl-it.s-o .pl-tag{color:var(--s-o)}.pl-it.s-u .pl-tag{color:var(--s-u)}
 .pl-lab{min-width:0;font-size:.92rem}
 .pl-min{font-size:.8rem;color:var(--ink-2);white-space:nowrap}
-@media (max-width:480px){.pl-it{grid-template-columns:minmax(0,1fr) auto}.pl-tag{grid-column:1/-1}}
-.sit-card .actions{margin-top:16px}
-.two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.starting-point{margin:12px 0 0;font-size:.92rem;color:var(--ink-2);text-align:center}
+.sit-below{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,5vw,64px);margin-top:40px}
+.sit-below section{min-width:0}
+.practice-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;width:100%;align-items:center;gap:14px;background:transparent;color:var(--ink);text-decoration:none;font:inherit;text-align:left;border:none;border-top:1px solid var(--line);padding:12px 0;cursor:pointer}
+.practice-row svg{color:var(--accent)}
+.practice-row svg:last-child{width:18px;height:18px}
+.practice-row small{display:block;color:var(--ink-2);font-size:.85rem}
+.practice-row:hover b,.reading-link:hover .reading-caption{text-decoration:underline;text-underline-offset:4px}
+.next-review{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.next-review svg{color:var(--accent);width:16px;height:16px}
+.reading-link{display:flex;flex-direction:column;gap:14px;background:var(--leaf);color:var(--ink);padding:22px 24px;border:1px solid var(--leaf-edge);border-radius:12px/22px;text-decoration:none}
+.reading-caption{color:var(--turmeric);font-weight:700;font-size:.9rem;flex-wrap:wrap}
+.reading-caption svg{margin-left:auto}
+.reading-text{font-size:1.09rem}
+.reading-link .tr{font-size:.88rem}
+.due-now{display:flex;gap:12px;align-items:center;padding:12px 20px;margin-bottom:20px;background:var(--accent-soft);border-radius:12px}
+.due-now svg{flex:none;color:var(--accent)}
+.due-now b{margin-right:8px}
+.due-now .btn{margin-left:auto;flex:none;color:var(--accent);border-color:var(--accent)}
+.sit-head+.note-card{margin:0 0 16px}
+@media(max-width:880px){
+  .protocol li{grid-template-columns:5.4rem minmax(0,1fr) auto}
+  .protocol li span{font-size:.8rem}
+  .preview,.sit-options{padding:24px}
+}
+@media(max-width:760px){
+  .brand svg{width:32px;height:32px}
+  .sit-head{margin-bottom:16px}
+  .sit-head .eyebrow{font-size:.68rem;letter-spacing:.06em}
+  .sit-head h1{margin-top:4px}
+  .method-link{font-size:.82rem}
+  .method-link svg{display:none}
+  .sitting,.sit-below{grid-template-columns:minmax(0,1fr)}
+  .sitting{border-radius:16px}
+  .preview,.sit-options{padding:20px}
+  .preview h2{font-size:1.65rem;margin:8px 0 2px}
+  .preview p{font-size:.9rem}
+  .preview-flower{width:190px;height:190px;right:-76px;top:-70px}
+  .preview .samples,.preview-verse{padding:16px 0}
+  .preview-verse span{font-size:1.04rem}
+  .sample{gap:4px}
+  .sample [lang="ta"]{font-size:2.45rem}
+  .sample small,.preview-link{font-size:.85rem}
+  .preview-link{padding:8px 0;margin-bottom:-6px}
+  .sit-options h2{font-size:1.15rem;margin-bottom:10px}
+  .lengths button{font-size:.86rem;padding:8px 0;gap:0}
+  .protocol{margin:14px 0;grid-template-columns:1fr 1fr 1.3fr 1fr;gap:4px}
+  .protocol li{display:flex;flex-direction:column;gap:2px;font-size:.77rem;padding:0;align-items:center}
+  .protocol li:nth-child(2),.protocol li span:not(.tnum){display:none}
+  .protocol li .tnum{font-size:.78rem}
+  .focus-plan summary{font-size:.86rem;padding:12px 0}
+  .sit-below{gap:28px;margin-top:28px}
+  .starting-point{font-size:.86rem}
+  .due-now{font-size:.85rem;padding:12px;gap:8px}
+  .due-now b{display:block}
+  .due-now .btn{padding:10px;font-size:.83rem}
+}
+@media(max-width:480px){
+  .pl-it{grid-template-columns:minmax(0,1fr) auto}
+  .pl-tag{grid-column:1/-1}
+  .preview,.sit-options{padding:16px}
+  .samples.forms .sample [lang="ta"]{font-size:1.1rem}
+}
+@media(max-width:355px){
+  .method-link{justify-content:center;min-width:40px;min-height:44px}
+  .method-link span{display:none}
+  .method-link svg{display:block}
+  .protocol li,.protocol li .tnum{font-size:.72rem}
+  .lengths button{font-size:.8rem}
+  .due-now svg{display:none}
+  .top-in{gap:4px}
+  .ts{padding:6px}
+}
+@media(max-width:760px) and (max-height:750px){
+  #app[data-view="sit"]{padding-top:14px}
+  .sit-head{margin-bottom:10px}
+  .sit-head h1{font-size:1.65rem}
+  .preview,.sit-options{padding-block:12px}
+  .preview .samples,.preview-verse{padding:10px 0}
+  .sample [lang="ta"]{font-size:2rem}
+  .preview p{font-size:.85rem}
+  .protocol{margin:10px 0 0;order:1}
+  .begin{margin-top:12px}
+  .sit-options h2{margin-bottom:6px}
+  .lengths button{padding:6px 0}
+}
 .sbars{margin:0}
 .sb-row{display:grid;grid-template-columns:minmax(0,9.5rem) minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:7px 0}
 .sb-lab{font-weight:700;font-size:.92rem}
@@ -893,9 +1022,23 @@ body.ai-free .ask,body.ai-free .ask-only,body.ai-free .att-ai{display:none!impor
 </style>
 </head>
 <body>
+<svg class="symbols" width="0" height="0" aria-hidden="true">
+  <symbol id="flower" viewBox="0 0 64 64">
+    <g fill="none" stroke="currentColor" stroke-width="2.8">
+      <path d="M32 3C21 11 19 21 32 32S43 53 32 61C21 53 19 43 32 32S43 11 32 3Z"/>
+      <path d="M3 32C11 21 21 19 32 32S53 43 61 32C53 21 43 19 32 32S11 43 3 32Z"/>
+      <rect x="12" y="12" width="40" height="40" rx="14" transform="rotate(45 32 32)"/>
+    </g>
+    <g fill="currentColor">
+      <circle cx="15" cy="15" r="3"/><circle cx="49" cy="15" r="3"/>
+      <circle cx="15" cy="49" r="3"/><circle cx="49" cy="49" r="3"/>
+    </g>
+  </symbol>
+</svg>
+<a class="skip-link" href="#app">Skip to content</a>
 <header class="top">
   <div class="wrap top-in">
-    <a class="brand" href="#sit"><span class="brand-ta" lang="ta">குறள் வழி</span><span class="brand-en">Kural Vazhi</span></a>
+    <a class="brand" href="#sit"><svg width="40" height="40" aria-hidden="true"><use href="#flower"/></svg><span class="brand-ta" lang="ta">குறள் வழி</span><span class="brand-en">Kural Vazhi</span></a>
     <nav class="tabs" aria-label="Sections">
       <a href="#sit" data-tab="sit">Sit</a>
       <a href="#path" data-tab="path">Path</a>
@@ -906,7 +1049,7 @@ body.ai-free .ask,body.ai-free .ask-only,body.ai-free .att-ai{display:none!impor
     <div class="topstats" id="topStats"></div>
   </div>
 </header>
-<main id="app" class="wrap"></main>
+<main id="app" class="wrap" tabindex="-1"></main>
 <footer class="foot">
   <div class="wrap">
     <p id="saveNote">Your progress is saved in this browser.</p>
@@ -2790,6 +2933,8 @@ const pad2=n=>String(n).padStart(2,'0');
 const dayKey=(d=new Date())=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
 const svg=(p,f)=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" ${f?'fill="currentColor"':'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${p}</svg>`;
 const ICON={
+ arrow:svg('<path d="M4 12h15m-6-6 6 6-6 6"/>'),
+ down:svg('<path d="m6 9 6 6 6-6"/>'),
  spk:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.6 8.6 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
  check:'<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
  star:svg('<path d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.5l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>',1),
@@ -2825,7 +2970,7 @@ const SPK=ICON.spk,CHECK=ICON.check;
 const LS='kural-vazhi:v1';
 const emptyState=()=>({v:3,kr:{},wd:{},snd:{},acc:{},done:{},miss:{},log:{},aud:{},gap:{t:0,items:[]},anc:{c:0,t:0},pick:{t:0}});
 let state=emptyState();
-let prefs={tr:'spoken',len:'std',breath:'46',hideEn:true,taOnly:false,sfx:true,auto:true,aiFree:false,split:false,noListenUntil:0,libPal:null,welcomed:false,v3seen:false,theme:'auto',noGuide:false};
+let prefs={tr:'spoken',len:'std',breath:'46',hideEn:true,taOnly:false,sfx:true,auto:true,aiFree:false,split:false,noListenUntil:0,libPal:null,lastRead:null,welcomed:false,v3seen:false,theme:'auto',noGuide:false};
 function migrate(s){
   if(!s||typeof s!=='object')return null;
   if(s.v===3){const o=emptyState();for(const k in o)if(s[k]!=null&&typeof s[k]==='object')o[k]=s[k];o.v=3;if(s.legacy)o.legacy=s.legacy;return o}
@@ -2841,11 +2986,11 @@ function migrate(s){
   if(Object.keys(s).length)o.legacy=s;
   return o;
 }
-let firstRun=false,migrated=false;
+let migrated=false;
 try{
   const raw=localStorage.getItem(LS),old=JSON.parse(raw||'null');
   if(old&&old.v!==3){try{localStorage.setItem('kural-vazhi:v2-backup',raw)}catch(e){}migrated=true}
-  const s=migrate(old);if(s){state=s;if(migrated)localStorage.setItem(LS,JSON.stringify(state))}else firstRun=true;
+  const s=migrate(old);if(s){state=s;if(migrated)localStorage.setItem(LS,JSON.stringify(state))}
 }catch(e){}
 try{const p=JSON.parse(localStorage.getItem(LS+':prefs')||'null');if(p&&typeof p==='object')Object.assign(prefs,p)}catch(e){}
 let DEV='d'+Math.random().toString(36).slice(2,9);
@@ -2915,7 +3060,7 @@ async function flushRemote(){
 
 // speech: Claude's voice where it reads Tamil, else a Tamil voice installed on the device
 let tts=null,ttsTa=false,bVoice=null,speech=null,ttsVoices=['buttery'];
-function decideSpeech(){speech=(tts&&ttsTa)?'tts':bVoice?'browser':null;document.body.classList.toggle('no-speech',!speech)}
+function decideSpeech(){speech=(!prefs.aiFree&&tts&&ttsTa)?'tts':bVoice?'browser':null;document.body.classList.toggle('no-speech',!speech)}
 async function initSpeech(){
   decideSpeech();
   try{
@@ -2932,11 +3077,11 @@ async function initSpeech(){
   decideSpeech();
 }
 const cleanSay=t=>String(t).replace(/\|/g,'').replace(/(^|\s)-|-(?=\s|$)/g,'$1').trim();
-function ttsFail(e){if(e&&(e.code==='not_granted'||e.code==='unavailable')){tts=null;speech=bVoice?'browser':null;document.body.classList.toggle('no-speech',!speech)}}
+function ttsFail(e){if(e&&(e.code==='not_granted'||e.code==='unavailable')){tts=null;decideSpeech()}}
 // o.voice picks one of Claude's voices, so a sound can be heard in more than one (high-variability listening)
 function say(text,slow,o){
   text=cleanSay(text);
-  const sp=prefs.aiFree&&speech==='tts'?(bVoice?'browser':null):speech;
+  const sp=speech;
   if(!text||!sp)return;
   const rate=slow?0.7:0.88;
   if(sp==='tts')tts.speak(text,Object.assign({language:'ta',rate},o&&o.voice?{voice:o.voice}:{})).catch(ttsFail);
@@ -2945,7 +3090,7 @@ function say(text,slow,o){
 // a run of lines read as one reading; onLine(i) as each starts, onEnd() at the end
 let sayRun=0;
 function sayLines(lines,onLine,onEnd){
-  lines=lines.map(cleanSay).filter(Boolean);const sp=prefs.aiFree&&speech==='tts'?(bVoice?'browser':null):speech;
+  lines=lines.map(cleanSay).filter(Boolean);const sp=speech;
   if(!lines.length||!sp)return false;
   const run=++sayRun;
   if(sp==='tts'){
@@ -3030,6 +3175,14 @@ function soundReview(id,ok){const now=Date.now();const o=state.snd[id]||(state.s
   if(ok&&o.d>now)return;
   if(ok){b=Math.min(8,b+1);Object.assign(o,{b,d:now+IVL[b]*DAY})}else Object.assign(o,{b:Math.max(0,b-2),d:now+10*60e3});o.t=now;persist()}
 const soundDue=()=>Object.keys(state.snd||{}).filter(id=>(state.snd[id].d||0)<=Date.now());
+function nextDueAt(includeSounds=false){
+  const now=Date.now();let next=Infinity;
+  const consider=o=>{if(o?.d>now&&o.d<next)next=o.d};
+  for(const o of Object.values(state.kr))if(o?.p>=1)consider(o);
+  for(const o of Object.values(state.wd))if(o?.g&&!o.x)consider(o);
+  if(includeSounds)Object.values(state.snd).forEach(consider);
+  return next;
+}
 function accAdd(tag){const o=state.acc[tag]||(state.acc[tag]={n:0});o.n++;o.t=Date.now();persist()}
 
 /* ───────────── the commonest building blocks of the Kural ─────────────
@@ -3205,9 +3358,9 @@ function strandOrder(){const w=weekLog(7),t=STRANDS.reduce((a,s)=>a+w[s.k],0)||1
 
 /* ───────────── sittings ───────────── */
 const LENS={
- short:{label:'Short',breath:2,focus:15,teach:5,rest:12,d:'About 35 minutes, for keeping things fresh. A maintenance sitting, not the full protocol.'},
- std:{label:'Standard',breath:3,focus:30,teach:7,rest:12,d:'About 55 minutes.'},
- deep:{label:'Deep',breath:4,focus:62,teach:9,rest:13,d:'The full 90-minute session from the method.'}
+ short:{label:'Short',minutes:35,breath:2,focus:15,teach:5,rest:12},
+ std:{label:'Standard',minutes:55,breath:3,focus:30,teach:7,rest:12},
+ deep:{label:'Deep',minutes:90,breath:4,focus:62,teach:9,rest:13}
 };
 function planSitting(lenKey){
   const lens=LENS[lenKey]||LENS.std,items=[];
@@ -3288,7 +3441,7 @@ const TRICKY=[
   ex:[['குற்றம்','a fault',433],['கூற்றம்','death',269],['குடி','the family, the people',542],['கூடி','having come together',765]]}
 ];
 const SOUND_LESSONS=[
- {id:'s1',ta:'உயிர்',title:'The twelve vowels',d:'Hear and say the vowels, short and long, with a Kural word for each.'},
+ {id:'s1',ta:'உயிர்',title:'The twelve vowels',d:'Practise short and long vowels with words from the Kural.'},
  {id:'s2',ta:'மெய்',title:'The eighteen consonants',d:'Hard, soft and in-between: three families, each with Kural words.'},
  {id:'s3',ta:'உயிர்மெய்',title:'Vowel signs',d:'How a consonant and a vowel join into one letter, and reading Kural words with them.'},
  {id:'s4',ta:'நுண்ணொலி',title:'Sounds that differ',d:'ல ள ழ, ர ற, ந ன ண and long against short: the pairs that change a word.'},
@@ -3423,7 +3576,7 @@ function pronQueue(){
 
 // what the teach-back compares your words against
 const SOUND_SUMMARY={
- s1:'Twelve vowels: six short and long pairs (அ ஆ, இ ஈ, உ ஊ, எ ஏ, ஒ ஓ) plus ஐ and ஔ. A long vowel is held about twice as long.',
+ s1:'Tamil has five short and long pairs (அ ஆ, இ ஈ, உ ஊ, எ ஏ, ஒ ஓ) plus ஐ and ஔ. A long vowel is held about twice as long.',
  s2:'Eighteen consonants in three families: hard க ச ட த ப ற, soft ங ஞ ண ந ம ன, in between ய ர ல வ ழ ள. A consonant alone carries the dot ்.',
  s3:'A consonant takes a vowel by adding a sign: after it (கா கி கீ), below it (கு கூ), before it (கெ கே கை), or on both sides (கொ கோ கௌ).',
  s4:'ல ள ழ: tongue behind the teeth, curled back touching, curled back not touching. ர is a tap, ற firmer. ந starts words, ன ends them, ண is curled back. Long vowels change the word: குற்றம் a fault, கூற்றம் death.',
@@ -4091,6 +4244,7 @@ function kuralExercises(L){
 /* ---------- a run ---------- */
 function startRun(o){
   const q=(o.queue||[]).filter(Boolean);if(!q.length)return;
+  if(o.kind==='sitting'||q.some(e=>e.pearl))rememberStart();
   if(SES)closePlayer(true);
   SES=Object.assign({kind:'study',i:0,doneN:0,ok:0,bad:0,redeemed:0,start:Date.now(),missed:[],kseen:{},kmap:{},str:{i:0,l:0,o:0,u:0},w:0,studied:[],phase:'ask'},o,{queue:q.map(e=>Object.assign({},e))});
   SES.total=SES.queue.filter(e=>e.t!=='mark').length;
@@ -4488,9 +4642,9 @@ function planListHTML(plan){
 }
 
 /* ---------- starting runs ---------- */
-function startSitting(lenKey){
+function startSitting(lenKey,preview){
   closeSheet&&closeSheet();
-  const plan=planSitting(lenKey||prefs.len),q=[{t:'breath',min:plan.lens.breath},{t:'gather'}];
+  const plan=preview||planSitting(lenKey||prefs.len),q=[{t:'breath',min:plan.lens.breath},{t:'gather'}];
   if(plan.pearl&&plan.pearl.kind==='kural'&&plan.pearl.c&&plan.pearl.c!==ancCh())setAnchor(plan.pearl.c);
   plan.items.forEach(it=>q.push(...itemQueue(it)));
   q.push({t:'mark',m:'teach'},{t:'rest',min:plan.lens.rest},{t:'summary'});
@@ -5013,38 +5167,138 @@ const trSpan=s=>prefs.tr==='off'?'':`<span class="tr">${esc(tr(s))}</span>`;
 const fmtDate=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
 
 /* ───────────── Sit: today's sitting ───────────── */
-function renderSit(){
-  const len=prefs.len in LENS?prefs.len:'std',L=LENS[len],plan=planSitting(len),m=minsOn(dayKey()),st=curStage(),S=STAGES[st-1],din=auditDueIn();
-  const hour=new Date().getHours(),greet=hour<12?'A calm morning is the best time.':hour<18?'One idea, given your full attention.':'Sit, settle, then one idea.';
-  app.innerHTML=`
-  <header class="l-head sit-head"><p class="eyebrow">${ta('அமர்வு')} · Today</p><h1>${m?`${m} minutes of focus today`:'Today\'s sitting'}</h1><p class="lede">${esc(greet)} Each sitting settles the body, gathers the mind onto one target, works on one new thing until it is yours, then stops cleanly.</p></header>
-  ${auditHold()?`<div class="note-card">${ICON.lock}<div><b>New material is paused until ${fmtDate(lastAudit().t+7*DAY)}.</b><p class="small">The last audit found gaps, so sittings review and recite what you have. <a href="#record">Lift the pause</a> if you disagree.</p></div></div>`:''}
-  <section class="sit-card" aria-labelledby="sitH">
-    <div class="sit-top"><h2 id="sitH">The plan</h2><div class="seg" role="group" aria-label="Sitting length">${Object.keys(LENS).map(k=>`<button type="button" data-len="${k}" aria-pressed="${k===len}">${esc(LENS[k].label)}</button>`).join('')}</div></div>
-    <p class="muted small">${esc(L.d)}</p>
-    <ol class="proto">
-      <li><span class="pr-n">1</span><span class="pr-t"><b>Settle</b> · ${L.breath} min of slow breathing, sitting upright</span></li>
-      <li><span class="pr-n">2</span><span class="pr-t"><b>Gather in</b> · phone away, one target: <em>${esc(plan.target)}</em></span></li>
-      <li><span class="pr-n">3</span><span class="pr-t"><b>Focus</b> · ${L.focus} min${L.focus>=30?', with a moment of reflection every 15':''}</span>${planListHTML(plan)}</li>
-      <li><span class="pr-n">4</span><span class="pr-t"><b>Teach back</b> · ${L.teach} min, from memory, closed book</span></li>
-      <li><span class="pr-n">5</span><span class="pr-t"><b>Rest</b> · ${L.rest} min with no input, so it settles</span></li>
+// The planner samples known kurals. Keep that exact selection until the learner
+// starts, so the chapter in the preview is the chapter they actually read.
+let displayedPlan=null,dueTimer=null;
+function nextReviewNote(){
+  const t=nextDueAt();if(!Number.isFinite(t))return '';
+  const next=new Date(t),today=new Date(),tomorrow=new Date();
+  tomorrow.setDate(today.getDate()+1);
+  const day=dayKey(next)===dayKey(today)?'today':dayKey(next)===dayKey(tomorrow)?'tomorrow':'on '+fmtDate(t);
+  const time=next.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  return `<p class="muted small next-review">${ICON.redo} Next review ${day} at <time datetime="${next.toISOString()}">${time}</time></p>`;
+}
+// Wake the sitting page only when an item changes from scheduled to due, or
+// the day rolls over. Never replace a drill or an input the learner is using.
+function scheduleSitRefresh(){
+  clearTimeout(dueTimer);
+  if(view!=='sit')return;
+  const midnight=new Date().setHours(24,0,0,0);
+  const wake=Math.min(midnight,nextDueAt(true));
+  dueTimer=setTimeout(()=>{
+    if(SES||view!=='sit')return;
+    const open=$('.focus-plan')?.open;
+    rerender();
+    if(open)$('.focus-plan').open=true;
+  },Math.max(0,wake-Date.now())+100);
+}
+function previewText(p){
+  if(!p)return '';
+  if(p.kind==='kural'||p.kind==='worked'||p.id==='s5'){
+    const K=kuralAt(p.n||1);
+    return `<a class="preview-verse" href="#kural-${K.n}" aria-label="Read Kural ${K.n}"><span lang="ta">${kLinesHTML(K)}</span></a>`;
+  }
+  const examples=p.kind==='pattern'
+    ?PLESSONS.find(x=>x.id===p.id).ids.slice(0,2).map(id=>PBY[id].ex[0][0])
+    :{s1:['அ','ஆ'],s2:['க்','ங்','ய்'],s3:['க','கா','கி'],s4:['ல','ள','ழ']}[p.id];
+  const pairs=examples.map((t,i)=>{
+    const guide=p.id==='s1'?['short','long'][i]:null;
+    const sub=prefs.tr==='off'?'':prefs.tr==='iso'||p.id==='s4'?isoWord(t):spokenWord(t);
+    return `<span class="sample"><span lang="ta">${esc(t)}</span><small>${[sub,guide].filter(Boolean).map(esc).join(' · ')}</small>
+      <button type="button" class="spk" data-say="${esc(t)}" aria-label="Hear ${esc(t)}">${SPK}</button></span>`;
+  }).join('');
+  return `<div class="samples${p.kind==='pattern'?' forms':''}">${pairs}</div>`;
+}
+function lessonPreview(plan){
+  const p=plan.pearl,I=pearlInfo(p);
+  if(!p)return `<div class="preview"><p class="preview-label">${ta('பயிற்சி')} · Review</p>
+    <h2 id="sitH">Recall and recite</h2><p>${esc(plan.target)}.</p>
+    <a class="preview-link" href="#words">Your words ${ICON.arrow}</a></div>`;
+  const sound=SOUND_LESSONS.find(s=>s.id===p.id);
+  const description=sound?sound.d:p.kind==='pattern'?'Notice how these words change the meaning of a line.':
+    p.kind==='worked'?'Read the couplet, then explore it word by word.':`Chapter ${p.c||kuralAt(p.n).ch} · ${I.sub}`;
+  return `<div class="preview">
+    <svg class="preview-flower" aria-hidden="true"><use href="#flower"/></svg>
+    <a class="preview-label" href="#path">Stage ${I.stage} · ${esc(STAGES[I.stage-1].title)} ${ICON.arrow}</a>
+    <h2 id="sitH">${esc(I.title)}</h2>
+    <p>${taWrap(description)}</p>
+    ${previewText(p)}
+    <button class="preview-link" type="button" data-study='${esc(JSON.stringify(p))}'>Study just this lesson ${ICON.arrow}</button>
+  </div>`;
+}
+function sittingOptions(plan){
+  const L=plan.lens;
+  const step=(label,what,min)=>`<li><b>${label}</b><span>${what}</span><span class="tnum">${min?min+' min':''}</span></li>`;
+  return `<div class="sit-options">
+    <h2>Sitting length</h2>
+    <div class="lengths" role="group" aria-label="Approximate sitting length">
+      ${Object.entries(LENS).map(([key,lens])=>`<button type="button" data-len="${key}" aria-pressed="${plan.lenKey===key}">${esc(lens.label)}<span class="tnum">${lens.minutes} min</span></button>`).join('')}
+    </div>
+    <ol class="protocol">
+      ${step('Settle','Slow breathing',L.breath)}
+      ${step('Gather in','Set one target')}
+      ${step('Focus',plan.pearl?'Work on the lesson':'Review and recite',L.focus)}
+      ${step('Teach back','Recall from memory',L.teach)}
+      ${step('Rest','No new input',L.rest)}
     </ol>
-    <div class="actions"><button type="button" class="btn primary big" data-sit="${len}">${ICON.sit} Begin the sitting</button>
-      ${kDue().length+wdDue().length?`<button type="button" class="btn" data-act="review">${ICON.redo} Just review what is due</button>`:''}
-      <button type="button" class="btn" data-act="lab">${ICON.mic} Pronunciation lab${soundDue().length?` · ${soundDue().length} due`:''}</button></div>
+    <button type="button" class="btn primary big begin" data-sit="${plan.lenKey}">${ICON.sit} Begin the sitting</button>
+  </div>`;
+}
+function practiceRow(icon,title,desc,action){
+  const tag=action.startsWith('#')?'a':'button',attr=tag==='a'?`href="${action}"`:`type="button" ${action}`;
+  return `<${tag} class="practice-row" ${attr}>${icon}<span><b>${esc(title)}</b><small>${esc(desc)}</small></span>${ICON.arrow}</${tag}>`;
+}
+function returnReading(){
+  const last=kuralAt(prefs.lastRead),K=last||kuralAt(1);
+  return `<section class="reading"><h2>${last?'Continue reading':'The opening couplet'}</h2>
+    <a class="reading-link" href="#kural-${K.n}">
+      <span class="reading-caption">Kural ${K.n} · ${ta(chapterAt(K.ch).ta)} ${ICON.arrow}</span>
+      <span class="reading-text" lang="ta">${kLinesHTML(K)}</span>
+      ${prefs.tr==='off'?'':`<span class="tr">${kGuideHTML(K)}</span>`}
+    </a></section>`;
+}
+function renderSit(){
+  const len=Object.hasOwn(LENS,prefs.len)?prefs.len:'std';
+  const plan=displayedPlan=planSitting(len),din=auditDueIn(),week=weekLog(7);
+  const ks=kDue().length,ws=wdDue().length,sounds=soundDue().length;
+  const due=[ks?ks+' kural'+(ks===1?'':'s'):'',ws?ws+' word'+(ws===1?'':'s'):''].filter(Boolean).join(' and ');
+  const date=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+  const first=plan.pearl?.id==='s1'&&!prefs.welcomed&&!s1Done();
+  app.innerHTML=`
+  <header class="sit-head">
+    <div><p class="eyebrow">${ta('அமர்வு')} · ${esc(date)}</p><h1>Today's sitting</h1></div>
+    <a class="method-link" href="#method" aria-label="How it works">${ICON.book}<span>How it works</span></a>
+  </header>
+  ${auditHold()?`<div class="note-card">${ICON.lock}<div><b>New material is paused until ${fmtDate(lastAudit().t+7*DAY)}.</b><p class="small">Review and recite what you know, or <a href="#record">lift the pause</a>.</p></div></div>`:''}
+  ${due?`<div class="due-now">${ICON.redo}<span><b>Ready for review</b> ${esc(due)}</span><button type="button" class="btn" data-act="review">Review now</button></div>`:''}
+  <section class="sitting" aria-labelledby="sitH">
+    ${lessonPreview(plan)}
+    ${sittingOptions(plan)}
+    <details class="focus-plan">
+      <summary>Inside your ${plan.lens.focus}-minute focus block ${ICON.down}</summary>
+      <p class="muted small">After settling, write a target in your own words. Try “${esc(plan.target)}”.${plan.lens.focus>=30?' Pause to reflect every 15 minutes.':''}</p>
+      ${planListHTML(plan)}
+    </details>
   </section>
-  <section class="sec"><p class="eyebrow">The four strands · this week</p><h2>Keep them in balance</h2>${strandBarsHTML(weekLog(7),'This week by strand')}</section>
-  <section class="sec two-col">
-    <a class="kstrip" href="#path"><span class="ks-ic">${ICON.path}</span><span class="ks-t"><b>Stage ${st}: ${esc(S.title)}</b><span class="muted small">${esc(S.lever)}</span></span><span class="ks-go" aria-hidden="true">→</span></a>
-    ${din==null?`<a class="kstrip" href="#method"><span class="ks-ic">${ICON.book}</span><span class="ks-t"><b>How the method works</b><span class="muted small">What each step is for, and why</span></span><span class="ks-go" aria-hidden="true">→</span></a>`
-      :`<button type="button" class="kstrip" data-audit="1"><span class="ks-ic">${ICON.target}</span><span class="ks-t"><b>${din<=0?'Your audit is due':'Next audit in '+din+' day'+(din===1?'':'s')}</b><span class="muted small">An unaided check every four weeks</span></span><span class="ks-go" aria-hidden="true">→</span></button>`}
-  </section>`;
+  ${first?`<p class="starting-point">Already read Tamil? <button type="button" class="linkbtn" data-welcome="read">Start with worked kurals</button></p>`:''}
+  <div class="sit-below">
+    <section><h2>More practice</h2>
+      ${due?'':nextReviewNote()}
+      ${practiceRow(ICON.mic,'Pronunciation lab',sounds?sounds+' sound'+(sounds===1?'':'s')+' due':'Practise rhythm and record your voice','data-act="lab"')}
+      ${missKeys().length&&!due?practiceRow(ICON.redo,'Try missed questions','Revisit up to three questions','data-act="review"'):''}
+      ${practiceRow(ICON.path,'Learning path','Choose a lesson or change stages','#path')}
+      ${curStage()===1?practiceRow(ICON.book,'Tamil script chart','Vowels, consonants and combinations','#letters'):practiceRow(ICON.leaf,'The whole Kural','Search all 1,330 couplets','#kural')}
+      ${din==null?'':practiceRow(ICON.target,din<=0?'Your audit is due':'Next audit in '+din+' day'+(din===1?'':'s'),'A closed-book check every four weeks','data-audit="1"')}
+    </section>
+    ${returnReading()}
+  </div>
+  ${week.f?`<section class="sec"><p class="eyebrow">This week</p><h2>The four strands</h2>${strandBarsHTML(week,'This week by strand')}</section>`:''}`;
 }
 
 /* ───────────── Path: four stages ───────────── */
 function nodeRow(x){
   const P=x.kind==='worked'?{kind:'worked',n:x.n,id:x.id}:x.kind==='pattern'?{kind:'pattern',id:x.id}:{kind:'sound',id:x.id};
-  const done=nodeDone(x.id),skip=(state.done[x.id]||{}).skip,next=JSON.stringify(nextPearl()||{})===JSON.stringify(P),I=pearlInfo(P);
+  const done=nodeDone(x.id),skip=(state.done[x.id]||{}).skip,next=nextPearl()?.id===P.id,I=pearlInfo(P);
   const desc=x.kind==='sound'?SOUND_LESSONS.find(s=>s.id===x.id).d:x.kind==='pattern'?PLESSONS.find(p=>p.id===x.id).ids.map(id=>PBY[id].form).join('   '):esc(chapterAt(Math.ceil(x.n/10)).ta)+' · '+fadeLabel(fadeOf(x.n));
   const ic=x.kind==='sound'?`<span class="b-letter" lang="ta">அ</span>`:x.kind==='pattern'?ICON.star:ICON.leaf;
   return `<li class="pnode2${done?' done':''}${next?' next':''}"><span class="pn-ic">${done?ICON.check:ic}</span>
@@ -5196,14 +5450,9 @@ function renderMethod(){
   <p class="muted small" style="margin-top:32px">Quotations are Vivekananda's, from the document you supplied, which also gives the research behind each calibration.</p>`;
 }
 
-/* ───────────── welcome ───────────── */
-function showWelcome(){
-  prefs.welcomed=true;savePrefs();
-  showSheet(`<p class="eyebrow"><span lang="ta">வணக்கம்</span> · Welcome</p><h2 id="shH">The Kural, the Vivekananda way</h2>
-    <p class="muted">One sitting a day: settle, gather in, give one kural your full attention, teach it back from memory, then rest. Can you already read the Tamil script?</p>
-    <div class="actions col"><button type="button" class="btn primary big" data-welcome="sounds">Start with the sounds</button><button type="button" class="btn big" data-welcome="read">I can read Tamil: skip to the worked kurals</button><a class="linkbtn" href="#method" data-sheet="close">How the method works</a></div>`);
+function rememberStart(){
+  if(!prefs.welcomed){prefs.welcomed=true;savePrefs()}
 }
-
 // once, for someone who used the earlier course
 function showRebuilt(){
   prefs.v3seen=true;prefs.welcomed=true;savePrefs();
@@ -5227,6 +5476,7 @@ function route(){
   else if((m=/^ch-(\d+)$/.exec(h))&&chapterAt(m[1])){view='chapter';curCh=+m[1]}
   else if((m=/^kural-(\d+)$/.exec(h))&&kuralAt(m[1])){view='kread';curK=kuralAt(m[1])}
   else view='sit';
+  if(view==='kread'&&prefs.lastRead!==curK.n){prefs.lastRead=curK.n;savePrefs()}
   if(brkCtl){brkCtl.abort();brkCtl=null}
   if(aiCtl){aiCtl.abort();aiCtl=null}
   if(typeof askCtl!=='undefined'&&askCtl){askCtl.abort();askCtl=null}
@@ -5236,10 +5486,11 @@ function route(){
 }
 function render(top){
   applyPrefs();
+  app.dataset.view=view;
   const tab=TAB_OF[view]||view;
   $$('[data-tab]').forEach(a=>{a.dataset.tab===tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   ({sit:renderSit,path:renderPath,kural:renderKural,words:renderWords,record:renderRecord,method:renderMethod,letters:renderLetters,chapter:()=>renderChapter(curCh),kread:()=>renderKuralPage(curK),lesson:()=>renderLesson(cur)})[view]();
-  refreshTop();
+  refreshTop();scheduleSitRefresh();
   if(top){window.scrollTo(0,0);if(scrollId){const el=document.getElementById(scrollId);scrollId=null;if(el)el.scrollIntoView({block:'center'})}}
 }
 function rerender(){const y=window.scrollY;render(false);window.scrollTo(0,y)}
@@ -5250,11 +5501,23 @@ window.addEventListener('hashchange',route);
 const pearlFrom=s=>{try{const p=JSON.parse(s);return p&&p.kind?p:null}catch(e){return null}};
 document.addEventListener('click',e=>{
   const t=e.target;if(t.closest('#player'))return;
+  if(t.closest('.skip-link')){e.preventDefault();app.focus();return}
   const s=t.closest('[data-say]');if(s){say(s.dataset.say,!!s.dataset.slow);return}
   if(t.closest('[data-sheet="close"]')){closeSheet();if(!t.closest('a'))return}
-  const wl=t.closest('[data-welcome]');if(wl){closeSheet();if(wl.dataset.welcome==='read'){skipStage(1,true);persist()}rerender();return}
-  const sit=t.closest('[data-sit]');if(sit)return startSitting(sit.dataset.sit);
-  const ln=t.closest('[data-len]');if(ln){prefs.len=ln.dataset.len;savePrefs();rerender();return}
+  const wl=t.closest('[data-welcome]');
+  if(wl){
+    rememberStart();closeSheet();
+    if(wl.dataset.welcome==='read'){skipStage(1,true);toast('You can return to sounds from Path.')}
+    rerender();return;
+  }
+  const sit=t.closest('[data-sit]');if(sit)return startSitting(sit.dataset.sit,displayedPlan);
+  const ln=t.closest('[data-len]');
+  if(ln){
+    const open=$('.focus-plan')?.open;
+    prefs.len=ln.dataset.len;savePrefs();rerender();
+    if(open)$('.focus-plan').open=true;
+    $(`[data-len="${prefs.len}"]`).focus({preventScroll:true});return;
+  }
   const br=t.closest('[data-breath]');if(br){prefs.breath=br.dataset.breath;savePrefs();rerender();return}
   const th=t.closest('button[data-theme]');
   if(th){
@@ -5299,12 +5562,17 @@ document.addEventListener('click',e=>{
   else if(act==='reset'){resetAsk=true;rerender()}
   else if(act==='reset-no'){resetAsk=false;rerender()}
   else if(act==='reset-yes'){resetAsk=false;const leg=state.legacy;state=emptyState();if(leg)state.legacy=leg;
+    prefs.lastRead=null;prefs.welcomed=false;savePrefs();
     try{const ks=[];for(let i=0;i<localStorage.length;i++)ks.push(localStorage.key(i));ks.filter(k=>k&&(/kural-vazhi:(att|brk):/.test(k)||k==='kural-vazhi:v2-backup'||k==='kural-vazhi:dev')).forEach(k=>localStorage.removeItem(k))}catch(err){}
     persist();toast('Progress erased.');rerender()}
 });
 document.addEventListener('change',e=>{
   const k=e.target.dataset&&e.target.dataset.pref;
-  if(k){prefs[k]=e.target.checked;savePrefs();applyPrefs();if(k==='sfx'&&prefs.sfx)SFX.ok();if(k==='aiFree'||k==='hideEn'||k==='taOnly')rerender()}
+  if(k){
+    prefs[k]=e.target.checked;savePrefs();applyPrefs();
+    if(k==='sfx'&&prefs.sfx)SFX.ok();
+    if(k==='aiFree'){stopSay();decideSpeech()}
+  }
   else if(e.target.id==='setTaOnly'){prefs.taOnly=e.target.checked;savePrefs();rerender()}
   else if(e.target.id==='impFile'){const f=e.target.files&&e.target.files[0];if(!f)return;
     f.text().then(txt=>{try{const s=migrate(JSON.parse(txt));if(!s)throw new Error('bad');
@@ -5328,8 +5596,7 @@ document.addEventListener('keydown',e=>{if(SES)return;if(e.key==='Escape'&&sheet
 $$('[data-ic]').forEach(el=>{el.innerHTML=ICON[el.dataset.ic]||''});
 window.addEventListener('pagehide',e=>{if(SES&&!e.persisted){endRunApply();persist()}});
 route();
-if(!prefs.welcomed&&firstRun&&view==='sit')showWelcome();
-else if((migrated||state.legacy)&&!prefs.v3seen&&view==='sit')showRebuilt();
+if((migrated||state.legacy)&&!prefs.v3seen&&view==='sit')showRebuilt();
 initSpeech();
 initRemote();
 

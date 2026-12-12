@@ -49,6 +49,7 @@ function kuralExercises(L){
 /* ---------- a run ---------- */
 function startRun(o){
   const q=(o.queue||[]).filter(Boolean);if(!q.length)return;
+  if(o.kind==='sitting'||q.some(e=>e.pearl))rememberStart();
   if(SES)closePlayer(true);
   SES=Object.assign({kind:'study',i:0,doneN:0,ok:0,bad:0,redeemed:0,start:Date.now(),missed:[],kseen:{},kmap:{},str:{i:0,l:0,o:0,u:0},w:0,studied:[],phase:'ask'},o,{queue:q.map(e=>Object.assign({},e))});
   SES.total=SES.queue.filter(e=>e.t!=='mark').length;

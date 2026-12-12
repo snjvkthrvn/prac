@@ -32,7 +32,7 @@ const TRICKY=[
   ex:[['குற்றம்','a fault',433],['கூற்றம்','death',269],['குடி','the family, the people',542],['கூடி','having come together',765]]}
 ];
 const SOUND_LESSONS=[
- {id:'s1',ta:'உயிர்',title:'The twelve vowels',d:'Hear and say the vowels, short and long, with a Kural word for each.'},
+ {id:'s1',ta:'உயிர்',title:'The twelve vowels',d:'Practise short and long vowels with words from the Kural.'},
  {id:'s2',ta:'மெய்',title:'The eighteen consonants',d:'Hard, soft and in-between: three families, each with Kural words.'},
  {id:'s3',ta:'உயிர்மெய்',title:'Vowel signs',d:'How a consonant and a vowel join into one letter, and reading Kural words with them.'},
  {id:'s4',ta:'நுண்ணொலி',title:'Sounds that differ',d:'ல ள ழ, ர ற, ந ன ண and long against short: the pairs that change a word.'},
@@ -167,7 +167,7 @@ function pronQueue(){
 
 // what the teach-back compares your words against
 const SOUND_SUMMARY={
- s1:'Twelve vowels: six short and long pairs (அ ஆ, இ ஈ, உ ஊ, எ ஏ, ஒ ஓ) plus ஐ and ஔ. A long vowel is held about twice as long.',
+ s1:'Tamil has five short and long pairs (அ ஆ, இ ஈ, உ ஊ, எ ஏ, ஒ ஓ) plus ஐ and ஔ. A long vowel is held about twice as long.',
  s2:'Eighteen consonants in three families: hard க ச ட த ப ற, soft ங ஞ ண ந ம ன, in between ய ர ல வ ழ ள. A consonant alone carries the dot ்.',
  s3:'A consonant takes a vowel by adding a sign: after it (கா கி கீ), below it (கு கூ), before it (கெ கே கை), or on both sides (கொ கோ கௌ).',
  s4:'ல ள ழ: tongue behind the teeth, curled back touching, curled back not touching. ர is a tap, ற firmer. ந starts words, ன ends them, ண is curled back. Long vowels change the word: குற்றம் a fault, கூற்றம் death.',

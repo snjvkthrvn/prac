@@ -82,9 +82,9 @@ function planListHTML(plan){
 }
 
 /* ---------- starting runs ---------- */
-function startSitting(lenKey){
+function startSitting(lenKey,preview){
   closeSheet&&closeSheet();
-  const plan=planSitting(lenKey||prefs.len),q=[{t:'breath',min:plan.lens.breath},{t:'gather'}];
+  const plan=preview||planSitting(lenKey||prefs.len),q=[{t:'breath',min:plan.lens.breath},{t:'gather'}];
   if(plan.pearl&&plan.pearl.kind==='kural'&&plan.pearl.c&&plan.pearl.c!==ancCh())setAnchor(plan.pearl.c);
   plan.items.forEach(it=>q.push(...itemQueue(it)));
   q.push({t:'mark',m:'teach'},{t:'rest',min:plan.lens.rest},{t:'summary'});

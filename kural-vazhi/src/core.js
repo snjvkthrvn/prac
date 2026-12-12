@@ -11,6 +11,8 @@ const pad2=n=>String(n).padStart(2,'0');
 const dayKey=(d=new Date())=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
 const svg=(p,f)=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" ${f?'fill="currentColor"':'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${p}</svg>`;
 const ICON={
+ arrow:svg('<path d="M4 12h15m-6-6 6 6-6 6"/>'),
+ down:svg('<path d="m6 9 6 6 6-6"/>'),
  spk:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.6 8.6 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
  check:'<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
  star:svg('<path d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.5l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>',1),
@@ -46,7 +48,7 @@ const SPK=ICON.spk,CHECK=ICON.check;
 const LS='kural-vazhi:v1';
 const emptyState=()=>({v:3,kr:{},wd:{},snd:{},acc:{},done:{},miss:{},log:{},aud:{},gap:{t:0,items:[]},anc:{c:0,t:0},pick:{t:0}});
 let state=emptyState();
-let prefs={tr:'spoken',len:'std',breath:'46',hideEn:true,taOnly:false,sfx:true,auto:true,aiFree:false,split:false,noListenUntil:0,libPal:null,welcomed:false,v3seen:false,theme:'auto',noGuide:false};
+let prefs={tr:'spoken',len:'std',breath:'46',hideEn:true,taOnly:false,sfx:true,auto:true,aiFree:false,split:false,noListenUntil:0,libPal:null,lastRead:null,welcomed:false,v3seen:false,theme:'auto',noGuide:false};
 function migrate(s){
   if(!s||typeof s!=='object')return null;
   if(s.v===3){const o=emptyState();for(const k in o)if(s[k]!=null&&typeof s[k]==='object')o[k]=s[k];o.v=3;if(s.legacy)o.legacy=s.legacy;return o}
@@ -62,11 +64,11 @@ function migrate(s){
   if(Object.keys(s).length)o.legacy=s;
   return o;
 }
-let firstRun=false,migrated=false;
+let migrated=false;
 try{
   const raw=localStorage.getItem(LS),old=JSON.parse(raw||'null');
   if(old&&old.v!==3){try{localStorage.setItem('kural-vazhi:v2-backup',raw)}catch(e){}migrated=true}
-  const s=migrate(old);if(s){state=s;if(migrated)localStorage.setItem(LS,JSON.stringify(state))}else firstRun=true;
+  const s=migrate(old);if(s){state=s;if(migrated)localStorage.setItem(LS,JSON.stringify(state))}
 }catch(e){}
 try{const p=JSON.parse(localStorage.getItem(LS+':prefs')||'null');if(p&&typeof p==='object')Object.assign(prefs,p)}catch(e){}
 let DEV='d'+Math.random().toString(36).slice(2,9);
@@ -136,7 +138,7 @@ async function flushRemote(){
 
 // speech: Claude's voice where it reads Tamil, else a Tamil voice installed on the device
 let tts=null,ttsTa=false,bVoice=null,speech=null,ttsVoices=['buttery'];
-function decideSpeech(){speech=(tts&&ttsTa)?'tts':bVoice?'browser':null;document.body.classList.toggle('no-speech',!speech)}
+function decideSpeech(){speech=(!prefs.aiFree&&tts&&ttsTa)?'tts':bVoice?'browser':null;document.body.classList.toggle('no-speech',!speech)}
 async function initSpeech(){
   decideSpeech();
   try{
@@ -153,11 +155,11 @@ async function initSpeech(){
   decideSpeech();
 }
 const cleanSay=t=>String(t).replace(/\|/g,'').replace(/(^|\s)-|-(?=\s|$)/g,'$1').trim();
-function ttsFail(e){if(e&&(e.code==='not_granted'||e.code==='unavailable')){tts=null;speech=bVoice?'browser':null;document.body.classList.toggle('no-speech',!speech)}}
+function ttsFail(e){if(e&&(e.code==='not_granted'||e.code==='unavailable')){tts=null;decideSpeech()}}
 // o.voice picks one of Claude's voices, so a sound can be heard in more than one (high-variability listening)
 function say(text,slow,o){
   text=cleanSay(text);
-  const sp=prefs.aiFree&&speech==='tts'?(bVoice?'browser':null):speech;
+  const sp=speech;
   if(!text||!sp)return;
   const rate=slow?0.7:0.88;
   if(sp==='tts')tts.speak(text,Object.assign({language:'ta',rate},o&&o.voice?{voice:o.voice}:{})).catch(ttsFail);
@@ -166,7 +168,7 @@ function say(text,slow,o){
 // a run of lines read as one reading; onLine(i) as each starts, onEnd() at the end
 let sayRun=0;
 function sayLines(lines,onLine,onEnd){
-  lines=lines.map(cleanSay).filter(Boolean);const sp=prefs.aiFree&&speech==='tts'?(bVoice?'browser':null):speech;
+  lines=lines.map(cleanSay).filter(Boolean);const sp=speech;
   if(!lines.length||!sp)return false;
   const run=++sayRun;
   if(sp==='tts'){

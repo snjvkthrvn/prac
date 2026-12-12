@@ -16,38 +16,138 @@ const trSpan=s=>prefs.tr==='off'?'':`<span class="tr">${esc(tr(s))}</span>`;
 const fmtDate=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
 
 /* ───────────── Sit: today's sitting ───────────── */
-function renderSit(){
-  const len=prefs.len in LENS?prefs.len:'std',L=LENS[len],plan=planSitting(len),m=minsOn(dayKey()),st=curStage(),S=STAGES[st-1],din=auditDueIn();
-  const hour=new Date().getHours(),greet=hour<12?'A calm morning is the best time.':hour<18?'One idea, given your full attention.':'Sit, settle, then one idea.';
-  app.innerHTML=`
-  <header class="l-head sit-head"><p class="eyebrow">${ta('அமர்வு')} · Today</p><h1>${m?`${m} minutes of focus today`:'Today\'s sitting'}</h1><p class="lede">${esc(greet)} Each sitting settles the body, gathers the mind onto one target, works on one new thing until it is yours, then stops cleanly.</p></header>
-  ${auditHold()?`<div class="note-card">${ICON.lock}<div><b>New material is paused until ${fmtDate(lastAudit().t+7*DAY)}.</b><p class="small">The last audit found gaps, so sittings review and recite what you have. <a href="#record">Lift the pause</a> if you disagree.</p></div></div>`:''}
-  <section class="sit-card" aria-labelledby="sitH">
-    <div class="sit-top"><h2 id="sitH">The plan</h2><div class="seg" role="group" aria-label="Sitting length">${Object.keys(LENS).map(k=>`<button type="button" data-len="${k}" aria-pressed="${k===len}">${esc(LENS[k].label)}</button>`).join('')}</div></div>
-    <p class="muted small">${esc(L.d)}</p>
-    <ol class="proto">
-      <li><span class="pr-n">1</span><span class="pr-t"><b>Settle</b> · ${L.breath} min of slow breathing, sitting upright</span></li>
-      <li><span class="pr-n">2</span><span class="pr-t"><b>Gather in</b> · phone away, one target: <em>${esc(plan.target)}</em></span></li>
-      <li><span class="pr-n">3</span><span class="pr-t"><b>Focus</b> · ${L.focus} min${L.focus>=30?', with a moment of reflection every 15':''}</span>${planListHTML(plan)}</li>
-      <li><span class="pr-n">4</span><span class="pr-t"><b>Teach back</b> · ${L.teach} min, from memory, closed book</span></li>
-      <li><span class="pr-n">5</span><span class="pr-t"><b>Rest</b> · ${L.rest} min with no input, so it settles</span></li>
+// The planner samples known kurals. Keep that exact selection until the learner
+// starts, so the chapter in the preview is the chapter they actually read.
+let displayedPlan=null,dueTimer=null;
+function nextReviewNote(){
+  const t=nextDueAt();if(!Number.isFinite(t))return '';
+  const next=new Date(t),today=new Date(),tomorrow=new Date();
+  tomorrow.setDate(today.getDate()+1);
+  const day=dayKey(next)===dayKey(today)?'today':dayKey(next)===dayKey(tomorrow)?'tomorrow':'on '+fmtDate(t);
+  const time=next.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  return `<p class="muted small next-review">${ICON.redo} Next review ${day} at <time datetime="${next.toISOString()}">${time}</time></p>`;
+}
+// Wake the sitting page only when an item changes from scheduled to due, or
+// the day rolls over. Never replace a drill or an input the learner is using.
+function scheduleSitRefresh(){
+  clearTimeout(dueTimer);
+  if(view!=='sit')return;
+  const midnight=new Date().setHours(24,0,0,0);
+  const wake=Math.min(midnight,nextDueAt(true));
+  dueTimer=setTimeout(()=>{
+    if(SES||view!=='sit')return;
+    const open=$('.focus-plan')?.open;
+    rerender();
+    if(open)$('.focus-plan').open=true;
+  },Math.max(0,wake-Date.now())+100);
+}
+function previewText(p){
+  if(!p)return '';
+  if(p.kind==='kural'||p.kind==='worked'||p.id==='s5'){
+    const K=kuralAt(p.n||1);
+    return `<a class="preview-verse" href="#kural-${K.n}" aria-label="Read Kural ${K.n}"><span lang="ta">${kLinesHTML(K)}</span></a>`;
+  }
+  const examples=p.kind==='pattern'
+    ?PLESSONS.find(x=>x.id===p.id).ids.slice(0,2).map(id=>PBY[id].ex[0][0])
+    :{s1:['அ','ஆ'],s2:['க்','ங்','ய்'],s3:['க','கா','கி'],s4:['ல','ள','ழ']}[p.id];
+  const pairs=examples.map((t,i)=>{
+    const guide=p.id==='s1'?['short','long'][i]:null;
+    const sub=prefs.tr==='off'?'':prefs.tr==='iso'||p.id==='s4'?isoWord(t):spokenWord(t);
+    return `<span class="sample"><span lang="ta">${esc(t)}</span><small>${[sub,guide].filter(Boolean).map(esc).join(' · ')}</small>
+      <button type="button" class="spk" data-say="${esc(t)}" aria-label="Hear ${esc(t)}">${SPK}</button></span>`;
+  }).join('');
+  return `<div class="samples${p.kind==='pattern'?' forms':''}">${pairs}</div>`;
+}
+function lessonPreview(plan){
+  const p=plan.pearl,I=pearlInfo(p);
+  if(!p)return `<div class="preview"><p class="preview-label">${ta('பயிற்சி')} · Review</p>
+    <h2 id="sitH">Recall and recite</h2><p>${esc(plan.target)}.</p>
+    <a class="preview-link" href="#words">Your words ${ICON.arrow}</a></div>`;
+  const sound=SOUND_LESSONS.find(s=>s.id===p.id);
+  const description=sound?sound.d:p.kind==='pattern'?'Notice how these words change the meaning of a line.':
+    p.kind==='worked'?'Read the couplet, then explore it word by word.':`Chapter ${p.c||kuralAt(p.n).ch} · ${I.sub}`;
+  return `<div class="preview">
+    <svg class="preview-flower" aria-hidden="true"><use href="#flower"/></svg>
+    <a class="preview-label" href="#path">Stage ${I.stage} · ${esc(STAGES[I.stage-1].title)} ${ICON.arrow}</a>
+    <h2 id="sitH">${esc(I.title)}</h2>
+    <p>${taWrap(description)}</p>
+    ${previewText(p)}
+    <button class="preview-link" type="button" data-study='${esc(JSON.stringify(p))}'>Study just this lesson ${ICON.arrow}</button>
+  </div>`;
+}
+function sittingOptions(plan){
+  const L=plan.lens;
+  const step=(label,what,min)=>`<li><b>${label}</b><span>${what}</span><span class="tnum">${min?min+' min':''}</span></li>`;
+  return `<div class="sit-options">
+    <h2>Sitting length</h2>
+    <div class="lengths" role="group" aria-label="Approximate sitting length">
+      ${Object.entries(LENS).map(([key,lens])=>`<button type="button" data-len="${key}" aria-pressed="${plan.lenKey===key}">${esc(lens.label)}<span class="tnum">${lens.minutes} min</span></button>`).join('')}
+    </div>
+    <ol class="protocol">
+      ${step('Settle','Slow breathing',L.breath)}
+      ${step('Gather in','Set one target')}
+      ${step('Focus',plan.pearl?'Work on the lesson':'Review and recite',L.focus)}
+      ${step('Teach back','Recall from memory',L.teach)}
+      ${step('Rest','No new input',L.rest)}
     </ol>
-    <div class="actions"><button type="button" class="btn primary big" data-sit="${len}">${ICON.sit} Begin the sitting</button>
-      ${kDue().length+wdDue().length?`<button type="button" class="btn" data-act="review">${ICON.redo} Just review what is due</button>`:''}
-      <button type="button" class="btn" data-act="lab">${ICON.mic} Pronunciation lab${soundDue().length?` · ${soundDue().length} due`:''}</button></div>
+    <button type="button" class="btn primary big begin" data-sit="${plan.lenKey}">${ICON.sit} Begin the sitting</button>
+  </div>`;
+}
+function practiceRow(icon,title,desc,action){
+  const tag=action.startsWith('#')?'a':'button',attr=tag==='a'?`href="${action}"`:`type="button" ${action}`;
+  return `<${tag} class="practice-row" ${attr}>${icon}<span><b>${esc(title)}</b><small>${esc(desc)}</small></span>${ICON.arrow}</${tag}>`;
+}
+function returnReading(){
+  const last=kuralAt(prefs.lastRead),K=last||kuralAt(1);
+  return `<section class="reading"><h2>${last?'Continue reading':'The opening couplet'}</h2>
+    <a class="reading-link" href="#kural-${K.n}">
+      <span class="reading-caption">Kural ${K.n} · ${ta(chapterAt(K.ch).ta)} ${ICON.arrow}</span>
+      <span class="reading-text" lang="ta">${kLinesHTML(K)}</span>
+      ${prefs.tr==='off'?'':`<span class="tr">${kGuideHTML(K)}</span>`}
+    </a></section>`;
+}
+function renderSit(){
+  const len=Object.hasOwn(LENS,prefs.len)?prefs.len:'std';
+  const plan=displayedPlan=planSitting(len),din=auditDueIn(),week=weekLog(7);
+  const ks=kDue().length,ws=wdDue().length,sounds=soundDue().length;
+  const due=[ks?ks+' kural'+(ks===1?'':'s'):'',ws?ws+' word'+(ws===1?'':'s'):''].filter(Boolean).join(' and ');
+  const date=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+  const first=plan.pearl?.id==='s1'&&!prefs.welcomed&&!s1Done();
+  app.innerHTML=`
+  <header class="sit-head">
+    <div><p class="eyebrow">${ta('அமர்வு')} · ${esc(date)}</p><h1>Today's sitting</h1></div>
+    <a class="method-link" href="#method" aria-label="How it works">${ICON.book}<span>How it works</span></a>
+  </header>
+  ${auditHold()?`<div class="note-card">${ICON.lock}<div><b>New material is paused until ${fmtDate(lastAudit().t+7*DAY)}.</b><p class="small">Review and recite what you know, or <a href="#record">lift the pause</a>.</p></div></div>`:''}
+  ${due?`<div class="due-now">${ICON.redo}<span><b>Ready for review</b> ${esc(due)}</span><button type="button" class="btn" data-act="review">Review now</button></div>`:''}
+  <section class="sitting" aria-labelledby="sitH">
+    ${lessonPreview(plan)}
+    ${sittingOptions(plan)}
+    <details class="focus-plan">
+      <summary>Inside your ${plan.lens.focus}-minute focus block ${ICON.down}</summary>
+      <p class="muted small">After settling, write a target in your own words. Try “${esc(plan.target)}”.${plan.lens.focus>=30?' Pause to reflect every 15 minutes.':''}</p>
+      ${planListHTML(plan)}
+    </details>
   </section>
-  <section class="sec"><p class="eyebrow">The four strands · this week</p><h2>Keep them in balance</h2>${strandBarsHTML(weekLog(7),'This week by strand')}</section>
-  <section class="sec two-col">
-    <a class="kstrip" href="#path"><span class="ks-ic">${ICON.path}</span><span class="ks-t"><b>Stage ${st}: ${esc(S.title)}</b><span class="muted small">${esc(S.lever)}</span></span><span class="ks-go" aria-hidden="true">→</span></a>
-    ${din==null?`<a class="kstrip" href="#method"><span class="ks-ic">${ICON.book}</span><span class="ks-t"><b>How the method works</b><span class="muted small">What each step is for, and why</span></span><span class="ks-go" aria-hidden="true">→</span></a>`
-      :`<button type="button" class="kstrip" data-audit="1"><span class="ks-ic">${ICON.target}</span><span class="ks-t"><b>${din<=0?'Your audit is due':'Next audit in '+din+' day'+(din===1?'':'s')}</b><span class="muted small">An unaided check every four weeks</span></span><span class="ks-go" aria-hidden="true">→</span></button>`}
-  </section>`;
+  ${first?`<p class="starting-point">Already read Tamil? <button type="button" class="linkbtn" data-welcome="read">Start with worked kurals</button></p>`:''}
+  <div class="sit-below">
+    <section><h2>More practice</h2>
+      ${due?'':nextReviewNote()}
+      ${practiceRow(ICON.mic,'Pronunciation lab',sounds?sounds+' sound'+(sounds===1?'':'s')+' due':'Practise rhythm and record your voice','data-act="lab"')}
+      ${missKeys().length&&!due?practiceRow(ICON.redo,'Try missed questions','Revisit up to three questions','data-act="review"'):''}
+      ${practiceRow(ICON.path,'Learning path','Choose a lesson or change stages','#path')}
+      ${curStage()===1?practiceRow(ICON.book,'Tamil script chart','Vowels, consonants and combinations','#letters'):practiceRow(ICON.leaf,'The whole Kural','Search all 1,330 couplets','#kural')}
+      ${din==null?'':practiceRow(ICON.target,din<=0?'Your audit is due':'Next audit in '+din+' day'+(din===1?'':'s'),'A closed-book check every four weeks','data-audit="1"')}
+    </section>
+    ${returnReading()}
+  </div>
+  ${week.f?`<section class="sec"><p class="eyebrow">This week</p><h2>The four strands</h2>${strandBarsHTML(week,'This week by strand')}</section>`:''}`;
 }
 
 /* ───────────── Path: four stages ───────────── */
 function nodeRow(x){
   const P=x.kind==='worked'?{kind:'worked',n:x.n,id:x.id}:x.kind==='pattern'?{kind:'pattern',id:x.id}:{kind:'sound',id:x.id};
-  const done=nodeDone(x.id),skip=(state.done[x.id]||{}).skip,next=JSON.stringify(nextPearl()||{})===JSON.stringify(P),I=pearlInfo(P);
+  const done=nodeDone(x.id),skip=(state.done[x.id]||{}).skip,next=nextPearl()?.id===P.id,I=pearlInfo(P);
   const desc=x.kind==='sound'?SOUND_LESSONS.find(s=>s.id===x.id).d:x.kind==='pattern'?PLESSONS.find(p=>p.id===x.id).ids.map(id=>PBY[id].form).join('   '):esc(chapterAt(Math.ceil(x.n/10)).ta)+' · '+fadeLabel(fadeOf(x.n));
   const ic=x.kind==='sound'?`<span class="b-letter" lang="ta">அ</span>`:x.kind==='pattern'?ICON.star:ICON.leaf;
   return `<li class="pnode2${done?' done':''}${next?' next':''}"><span class="pn-ic">${done?ICON.check:ic}</span>
@@ -199,14 +299,9 @@ function renderMethod(){
   <p class="muted small" style="margin-top:32px">Quotations are Vivekananda's, from the document you supplied, which also gives the research behind each calibration.</p>`;
 }
 
-/* ───────────── welcome ───────────── */
-function showWelcome(){
-  prefs.welcomed=true;savePrefs();
-  showSheet(`<p class="eyebrow"><span lang="ta">வணக்கம்</span> · Welcome</p><h2 id="shH">The Kural, the Vivekananda way</h2>
-    <p class="muted">One sitting a day: settle, gather in, give one kural your full attention, teach it back from memory, then rest. Can you already read the Tamil script?</p>
-    <div class="actions col"><button type="button" class="btn primary big" data-welcome="sounds">Start with the sounds</button><button type="button" class="btn big" data-welcome="read">I can read Tamil: skip to the worked kurals</button><a class="linkbtn" href="#method" data-sheet="close">How the method works</a></div>`);
+function rememberStart(){
+  if(!prefs.welcomed){prefs.welcomed=true;savePrefs()}
 }
-
 // once, for someone who used the earlier course
 function showRebuilt(){
   prefs.v3seen=true;prefs.welcomed=true;savePrefs();
@@ -230,6 +325,7 @@ function route(){
   else if((m=/^ch-(\d+)$/.exec(h))&&chapterAt(m[1])){view='chapter';curCh=+m[1]}
   else if((m=/^kural-(\d+)$/.exec(h))&&kuralAt(m[1])){view='kread';curK=kuralAt(m[1])}
   else view='sit';
+  if(view==='kread'&&prefs.lastRead!==curK.n){prefs.lastRead=curK.n;savePrefs()}
   if(brkCtl){brkCtl.abort();brkCtl=null}
   if(aiCtl){aiCtl.abort();aiCtl=null}
   if(typeof askCtl!=='undefined'&&askCtl){askCtl.abort();askCtl=null}
@@ -239,10 +335,11 @@ function route(){
 }
 function render(top){
   applyPrefs();
+  app.dataset.view=view;
   const tab=TAB_OF[view]||view;
   $$('[data-tab]').forEach(a=>{a.dataset.tab===tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   ({sit:renderSit,path:renderPath,kural:renderKural,words:renderWords,record:renderRecord,method:renderMethod,letters:renderLetters,chapter:()=>renderChapter(curCh),kread:()=>renderKuralPage(curK),lesson:()=>renderLesson(cur)})[view]();
-  refreshTop();
+  refreshTop();scheduleSitRefresh();
   if(top){window.scrollTo(0,0);if(scrollId){const el=document.getElementById(scrollId);scrollId=null;if(el)el.scrollIntoView({block:'center'})}}
 }
 function rerender(){const y=window.scrollY;render(false);window.scrollTo(0,y)}
@@ -253,11 +350,23 @@ window.addEventListener('hashchange',route);
 const pearlFrom=s=>{try{const p=JSON.parse(s);return p&&p.kind?p:null}catch(e){return null}};
 document.addEventListener('click',e=>{
   const t=e.target;if(t.closest('#player'))return;
+  if(t.closest('.skip-link')){e.preventDefault();app.focus();return}
   const s=t.closest('[data-say]');if(s){say(s.dataset.say,!!s.dataset.slow);return}
   if(t.closest('[data-sheet="close"]')){closeSheet();if(!t.closest('a'))return}
-  const wl=t.closest('[data-welcome]');if(wl){closeSheet();if(wl.dataset.welcome==='read'){skipStage(1,true);persist()}rerender();return}
-  const sit=t.closest('[data-sit]');if(sit)return startSitting(sit.dataset.sit);
-  const ln=t.closest('[data-len]');if(ln){prefs.len=ln.dataset.len;savePrefs();rerender();return}
+  const wl=t.closest('[data-welcome]');
+  if(wl){
+    rememberStart();closeSheet();
+    if(wl.dataset.welcome==='read'){skipStage(1,true);toast('You can return to sounds from Path.')}
+    rerender();return;
+  }
+  const sit=t.closest('[data-sit]');if(sit)return startSitting(sit.dataset.sit,displayedPlan);
+  const ln=t.closest('[data-len]');
+  if(ln){
+    const open=$('.focus-plan')?.open;
+    prefs.len=ln.dataset.len;savePrefs();rerender();
+    if(open)$('.focus-plan').open=true;
+    $(`[data-len="${prefs.len}"]`).focus({preventScroll:true});return;
+  }
   const br=t.closest('[data-breath]');if(br){prefs.breath=br.dataset.breath;savePrefs();rerender();return}
   const th=t.closest('button[data-theme]');
   if(th){
@@ -302,12 +411,17 @@ document.addEventListener('click',e=>{
   else if(act==='reset'){resetAsk=true;rerender()}
   else if(act==='reset-no'){resetAsk=false;rerender()}
   else if(act==='reset-yes'){resetAsk=false;const leg=state.legacy;state=emptyState();if(leg)state.legacy=leg;
+    prefs.lastRead=null;prefs.welcomed=false;savePrefs();
     try{const ks=[];for(let i=0;i<localStorage.length;i++)ks.push(localStorage.key(i));ks.filter(k=>k&&(/kural-vazhi:(att|brk):/.test(k)||k==='kural-vazhi:v2-backup'||k==='kural-vazhi:dev')).forEach(k=>localStorage.removeItem(k))}catch(err){}
     persist();toast('Progress erased.');rerender()}
 });
 document.addEventListener('change',e=>{
   const k=e.target.dataset&&e.target.dataset.pref;
-  if(k){prefs[k]=e.target.checked;savePrefs();applyPrefs();if(k==='sfx'&&prefs.sfx)SFX.ok();if(k==='aiFree'||k==='hideEn'||k==='taOnly')rerender()}
+  if(k){
+    prefs[k]=e.target.checked;savePrefs();applyPrefs();
+    if(k==='sfx'&&prefs.sfx)SFX.ok();
+    if(k==='aiFree'){stopSay();decideSpeech()}
+  }
   else if(e.target.id==='setTaOnly'){prefs.taOnly=e.target.checked;savePrefs();rerender()}
   else if(e.target.id==='impFile'){const f=e.target.files&&e.target.files[0];if(!f)return;
     f.text().then(txt=>{try{const s=migrate(JSON.parse(txt));if(!s)throw new Error('bad');
@@ -331,7 +445,6 @@ document.addEventListener('keydown',e=>{if(SES)return;if(e.key==='Escape'&&sheet
 $$('[data-ic]').forEach(el=>{el.innerHTML=ICON[el.dataset.ic]||''});
 window.addEventListener('pagehide',e=>{if(SES&&!e.persisted){endRunApply();persist()}});
 route();
-if(!prefs.welcomed&&firstRun&&view==='sit')showWelcome();
-else if((migrated||state.legacy)&&!prefs.v3seen&&view==='sit')showRebuilt();
+if((migrated||state.legacy)&&!prefs.v3seen&&view==='sit')showRebuilt();
 initSpeech();
 initRemote();

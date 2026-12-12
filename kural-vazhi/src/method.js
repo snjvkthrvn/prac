@@ -44,6 +44,14 @@ function soundReview(id,ok){const now=Date.now();const o=state.snd[id]||(state.s
   if(ok&&o.d>now)return;
   if(ok){b=Math.min(8,b+1);Object.assign(o,{b,d:now+IVL[b]*DAY})}else Object.assign(o,{b:Math.max(0,b-2),d:now+10*60e3});o.t=now;persist()}
 const soundDue=()=>Object.keys(state.snd||{}).filter(id=>(state.snd[id].d||0)<=Date.now());
+function nextDueAt(includeSounds=false){
+  const now=Date.now();let next=Infinity;
+  const consider=o=>{if(o?.d>now&&o.d<next)next=o.d};
+  for(const o of Object.values(state.kr))if(o?.p>=1)consider(o);
+  for(const o of Object.values(state.wd))if(o?.g&&!o.x)consider(o);
+  if(includeSounds)Object.values(state.snd).forEach(consider);
+  return next;
+}
 function accAdd(tag){const o=state.acc[tag]||(state.acc[tag]={n:0});o.n++;o.t=Date.now();persist()}
 
 /* ───────────── the commonest building blocks of the Kural ─────────────
@@ -219,9 +227,9 @@ function strandOrder(){const w=weekLog(7),t=STRANDS.reduce((a,s)=>a+w[s.k],0)||1
 
 /* ───────────── sittings ───────────── */
 const LENS={
- short:{label:'Short',breath:2,focus:15,teach:5,rest:12,d:'About 35 minutes, for keeping things fresh. A maintenance sitting, not the full protocol.'},
- std:{label:'Standard',breath:3,focus:30,teach:7,rest:12,d:'About 55 minutes.'},
- deep:{label:'Deep',breath:4,focus:62,teach:9,rest:13,d:'The full 90-minute session from the method.'}
+ short:{label:'Short',minutes:35,breath:2,focus:15,teach:5,rest:12},
+ std:{label:'Standard',minutes:55,breath:3,focus:30,teach:7,rest:12},
+ deep:{label:'Deep',minutes:90,breath:4,focus:62,teach:9,rest:13}
 };
 function planSitting(lenKey){
   const lens=LENS[lenKey]||LENS.std,items=[];
