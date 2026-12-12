@@ -110,7 +110,8 @@ body.tr-off .tr{display:none!important}
 .folio small{font:600 .72rem var(--f-body);color:var(--ink-2);margin-left:6px;letter-spacing:.04em}
 .k-line{display:flex;flex-wrap:wrap;gap:2px 4px}
 .k-line+.k-line{margin-top:10px}
-.cir{display:inline-flex;flex-direction:column;align-items:flex-start;background:transparent;border:0;border-bottom:2px solid transparent;border-radius:8px 8px 2px 2px;padding:4px 7px 5px;cursor:pointer;text-align:left}
+.cir{display:inline-flex;flex-direction:column;align-items:flex-start;background:transparent;border:0;border-bottom:2px solid transparent;border-radius:8px 8px 2px 2px;padding:4px 7px 5px;cursor:pointer;text-align:left;max-width:100%;overflow-wrap:anywhere}
+.cir>span{max-width:100%}
 .cir:hover{background:var(--turmeric-soft)}
 .cir[aria-pressed="true"]{background:var(--turmeric-soft);border-bottom-color:var(--turmeric)}
 .cir-ta,.k-ta{font-family:var(--f-kural);font-size:clamp(1.3rem,4.4vw,1.85rem);line-height:1.35;font-weight:600}
@@ -243,7 +244,9 @@ footer.foot p{margin:0 0 .4rem}
   .nums{grid-template-columns:repeat(6,minmax(0,1fr))}
 }
 @media (max-width:520px){
-  .leaf{padding:30px 12px 18px 40px}
+  .leaf{padding:30px 12px 18px 36px}
+  .cir{padding-inline:3px}
+  .cir-ta{font-size:clamp(1.1rem,5.5vw,1.3rem)}
   .leaf::before{left:14px}
   .opts{grid-template-columns:1fr}
   .tiles.uyir{grid-template-columns:repeat(4,minmax(0,1fr))}

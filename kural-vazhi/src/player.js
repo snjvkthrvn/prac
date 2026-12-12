@@ -210,7 +210,7 @@ function srcHTML(e){
   return h;
 }
 function optsHTML(e){
-  const fb=SES.phase==='fb',short=e.opts.every(o=>!o.sub&&String(o.label).length<16);
+  const fb=SES.phase==='fb',short=e.opts.every(o=>!o.sub&&String(o.label).length<=(o.lang==='ta'?3:8));
   return `<div class="ex-opts${short?' grid':''}" role="radiogroup" aria-label="Choices">${e.opts.map((o,i)=>{
     let st='';if(fb){if(i===e.ans)st=' right';else if(i===SES.sel)st=' wrong'}else if(SES.sel===i)st=' sel';
     return `<button type="button" class="ex-opt${st}" data-pl="opt" data-i="${i}" role="radio" tabindex="${(SES.sel??0)===i?0:-1}" aria-checked="${SES.sel===i}"${fb?' disabled':''}><span class="k" aria-hidden="true">${i+1}</span><span class="ot"><span class="ol"${o.lang?` lang="${o.lang}"`:''}>${esc(o.label)}</span>${o.sub&&prefs.tr!=='off'?`<span class="os">${esc(o.sub)}</span>`:''}</span></button>`}).join('')}</div>`;
