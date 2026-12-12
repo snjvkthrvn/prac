@@ -8,7 +8,7 @@ const V_ISO=['a','ā','i','ī','u','ū','e','ē','ai','o','ō','au'];
 const V_SP=['a','aa','i','ee','u','oo','e','ē','ai','o','ō','au'];
 const C_ISO={'க':'k','ங':'ṅ','ச':'c','ஜ':'j','ஞ':'ñ','ட':'ṭ','ண':'ṇ','த':'t','ந':'n','ன':'ṉ','ப':'p','ம':'m','ய':'y','ர':'r','ற':'ṟ','ல':'l','ள':'ḷ','ழ':'ḻ','வ':'v','ஶ':'ś','ஷ':'ṣ','ஸ':'s','ஹ':'h'};
 const C_SP={'ங':'ng','ஞ':'ny','ண':'n','ந':'n','ன':'n','ம':'m','ய':'y','ர':'r','ல':'l','வ':'v','ழ':'zh','ள':'l','ஜ':'j','ஷ':'sh','ஸ':'s','ஹ':'h','ஶ':'sh'};
-const CODA_SP=Object.assign({'க':'k','ச':'ch','ட':'t','த':'th','ப':'p','ற':'r','ங':'n','ஞ':'n'},C_SP,{'ங':'n','ஞ':'n'});
+const CODA_SP=Object.assign({'க':'k','ச':'t','ட':'t','த':'t','ப':'p','ற':'r','ங':'n','ஞ':'n'},C_SP,{'ங':'n','ஞ':'n'});
 const HARD=new Set(['க','ச','ட','த','ப','ற']);
 const NASAL=new Set(['ங','ஞ','ண','ந','ம','ன']);
 
@@ -41,7 +41,11 @@ function spokenWord(w){
     if(x.raw!==undefined){out+=x.raw;continue}
     if(x.ay){out+='h';continue}
     if(!x.c){out+=V_SP[x.v];continue}
-    if(x.v===-1){out+=(x.c==='ற'&&next&&next.c==='ற')?'t':(x.c==='ட'&&next&&next.c&&!HARD.has(next.c))?'d':(CODA_SP[x.c]||C_ISO[x.c]);continue}
+    if(x.v===-1){
+      if(x.c==='ச'){out+=(next&&next.c==='ச')?'t':'ch';continue}
+      if(x.c==='த'){out+=(next&&next.c==='த')?'t':'th';continue}
+      if(x.c==='ங'){out+=(next&&next.c==='க')?'n':'ng';continue}
+      out+=(x.c==='ற'&&next&&next.c==='ற')?'t':(x.c==='ட'&&next&&next.c&&!HARD.has(next.c))?'d':(CODA_SP[x.c]||C_ISO[x.c]);continue}
     const initial=!prev||prev.raw!==undefined;
     const pc=prev&&prev.c&&prev.v===-1?prev.c:null;
     let cs;
@@ -52,7 +56,7 @@ function spokenWord(w){
         case'ச':cs=initial?'s':gem||vl?'ch':nas?'j':'s';break;
         case'ட':cs=initial||gem||vl?'t':'d';if(nas)cs='d';break;
         case'த':cs=initial||gem||vl?'th':'dh';if(nas)cs='dh';break;
-        case'ப':cs=nas?'b':'p';break;
+        case'ப':cs=nas||(prev&&prev.v>=0)?'b':'p';break;
         case'ற':cs=gem?'r':pc==='ன'?'dr':'r';break;
       }
     } else cs=C_SP[x.c]||C_ISO[x.c];

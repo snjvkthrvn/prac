@@ -94,12 +94,6 @@ function qMeaning(w,L){
   const opts=shuffle([w.g,...ds]);
   return {prompt:`What does <span class="ta-in" lang="ta">${esc(w.t)}</span> mean in Kural ${L.n}?`,opts,ans:opts.indexOf(w.g),explain:esc(w.n)};
 }
-function qScript(w){
-  const fn=prefs.tr==='iso'?isoWord:spokenWord,right=fn(w.t);
-  const ds=distinct(CARD_WORDS.filter(x=>x.t!==w.t),3,x=>fn(x.t),[right]).map(x=>fn(x.t));
-  const opts=shuffle([right,...ds]);
-  return {prompt:'How do you read this word?',big:w.t,opts,ans:opts.indexOf(right),explain:`${ta(w.t)} is read <em>${esc(right)}</em> and means '${esc(w.g)}'.`};
-}
 function qComplete(L){
   const c=Math.floor(Math.random()*7),right=clean(L.cirs[c]);
   const others=LESSONS.filter(x=>x!==L).flatMap(x=>x.cirs.map(clean));
@@ -113,10 +107,6 @@ function qWhich(L){
   const ds=distinct(LESSONS.filter(x=>x!==L),3,first,[]).map(first);
   const opts=shuffle([first(L),...ds]);
   return {prompt:`Which kural says this?`,quote:L.en,opts,lang:'ta',ans:opts.indexOf(first(L)),explain:`That is Kural ${L.n}: ${esc(L.theme.toLowerCase())}.`};
-}
-function lessonQuestions(L){
-  const ws=shuffle(CARD_WORDS.filter(w=>w.Ls.includes(L))).slice(0,2).map(c=>inLesson(c,L));
-  return [...ws.map(w=>qMeaning(w,L)),qComplete(L)];
 }
 /* ───────────── ask Claude ───────────── */
 const ASK_CHIPS=["Ask me questions that check I understand this kural.","How would I say this in everyday spoken Tamil?","Walk me through the sandhi in this kural.","Which of these words will I still hear today?"];
@@ -148,7 +138,7 @@ function renderAnswer(el,text){
 }
 async function ask(q){
   const L=cur,out=$('#askOut'),stop=$('#askStop');
-  if(!sample||!q.trim()||!out)return;
+  if(!aiOn()||!q.trim()||!out)return;
   if(askCtl)askCtl.abort();
   const ctl=new AbortController();askCtl=ctl;
   out.hidden=false;out.innerHTML=`<p class="muted">Thinking about “${esc(q)}”…</p>`;stop.hidden=false;

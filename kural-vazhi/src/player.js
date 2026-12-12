@@ -4,7 +4,6 @@
    a few screens later, up to twice; errors are friction that brings knowledge out, never a verdict. */
 let SES=null;
 const PRAISE=[['சரி','Right'],['நன்று','Good'],['ஆம்','Yes'],['அருமை','Well done']];
-const tokTa=s=>String(s).replace(/[.,!?;:“”"()]/g,' ').split(/\s+/).filter(Boolean);
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 function optsFrom(right,cands,key){const seen=new Set([key(right)]),out=[right];for(const c of cands){if(c==null)continue;const k=key(c);if(seen.has(k))continue;seen.add(k);out.push(c);if(out.length===4)break}return shuffle(out)}
 function extraTiles(ans,cands,n,lower){const have=new Set(ans.map(t=>lower?t.toLowerCase():t)),out=[];for(const t of cands){const k=lower?t.toLowerCase():t;if(have.has(k))continue;have.add(k);out.push(t);if(out.length>=n)break}return out}
@@ -18,24 +17,32 @@ const SKEL=[[/zh/g,'l'],[/ndr/g,'nr'],[/ttr/g,'tr'],[/rr/g,'tr'],[/ng/g,'nk'],[/
   [/[bp]/g,'p'],[/[dt]/g,'t'],[/[gk]/g,'k'],[/[jcs]/g,'s'],[/[vw]/g,'v'],[/aa/g,'a'],[/ee/g,'i'],[/ii/g,'i'],[/oo/g,'u'],[/uu/g,'u'],[/ai/g,'e'],[/ay/g,'e'],[/ei/g,'e'],[/au/g,'o'],[/([a-z])\1+/g,'$1'],[/y/g,'i'],[/e/g,'i'],[/o/g,'u']];
 function skel(x){x=String(x).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z\s]/g,' ');for(const [a,b] of SKEL)x=x.replace(a,b);return x.replace(/\s+/g,' ').trim()}
 const nT=x=>String(x).normalize('NFC').replace(/[.,!?;:“”"‘’'()\-–—]/g,' ').replace(/\s+/g,' ').trim();
-// how much of a kural's sound a typed or spoken attempt matches, from 0 to 1
-function simTa(a,b){const x=skel(romanize(a)).replace(/ /g,''),y=skel(romanize(b)).replace(/ /g,'');if(!y)return 0;return Math.max(0,1-lev(x,y)/Math.max(x.length,y.length))}
+// how much of a kural's sound a typed or spoken attempt matches, from 0 to 1.
+// Tamil script is scored on its own graphemes, so length and retroflex errors count;
+// romanized input is scored by sound skeleton, forgiving spelling variation.
+function simTa(a,b){
+  if(/[஀-௿]/.test(a)&&/[஀-௿]/.test(b)){
+    const sig=s=>units(nT(s)).map(u=>u.raw!==undefined?'':u.ay?'ஃ':u.c?u.c+(u.v>=0?SIGN_LIST[u.v]:'்'):VOWELS[u.v]);
+    const x=sig(a),y=sig(b);if(!y.length)return 0;
+    return Math.max(0,1-lev(x,y)/Math.max(x.length,y.length));
+  }
+  const x=skel(romanize(a)).replace(/ /g,''),y=skel(romanize(b)).replace(/ /g,'');if(!y)return 0;return Math.max(0,1-lev(x,y)/Math.max(x.length,y.length))}
 
 /* ---------- wrapping the kural lesson questions (kural-page.js) as player questions ---------- */
 function exFromQ(q,noTr){
   return{t:'pick',prompt:q.prompt,big:q.big,kural:q.kural,quote:q.quote,noTr:!!noTr,audio:q.big&&/[஀-௿]/.test(q.big)?q.big:null,
     opts:q.opts.map(o=>({label:o,lang:q.lang,sub:q.lang==='ta'&&!noTr?tr(o):''})),ans:q.ans,explain:q.explain,key:q.key,kn:q.kn,strand:'l'};
 }
-// recall questions on one of the twenty worked kurals
+// recall questions on one of the worked kurals
 function kuralExercises(L){
   const cards=shuffle(CARD_WORDS.filter(w=>w.Ls.includes(L))).slice(0,3),ex=[];
   cards.forEach(c=>{const w=inLesson(c,L);ex.push(exFromQ(Object.assign(qMeaning(w,L),{key:'kw:'+c.id})))});
-  ex.push(exFromQ(qComplete(L)));
+  ex.push(exFromQ(Object.assign(qComplete(L),{key:'kq:c:'+L.n})));
   L.lines.forEach((line,li)=>{
     const ans=line.map(clean),others=extraTiles(ans,shuffle(LESSONS.filter(x=>x!==L)).flatMap(x=>x.cirs.map(clean)),2,false);
     ex.push({t:'build',prompt:`Put line ${li+1} back in order`,lang:'ta',tiles:shuffle([...ans,...others]),answers:[ans],answerText:ans.join(' '),explain:`Kural ${L.n}, line ${li+1}.`,strand:'l'});
   });
-  ex.push(exFromQ(qWhich(L)));
+  ex.push(exFromQ(Object.assign(qWhich(L),{key:'kq:w:'+L.n})));
   return ex.map(e=>Object.assign(e,{kn:L.n}));
 }
 
@@ -43,17 +50,25 @@ function kuralExercises(L){
 function startRun(o){
   const q=(o.queue||[]).filter(Boolean);if(!q.length)return;
   if(SES)closePlayer(true);
-  SES=Object.assign({kind:'study',i:0,doneN:0,ok:0,bad:0,start:Date.now(),missed:[],kseen:{},str:{i:0,l:0,o:0,u:0},w:0,studied:[],phase:'ask'},o,{queue:q.map(e=>Object.assign({},e))});
+  SES=Object.assign({kind:'study',i:0,doneN:0,ok:0,bad:0,redeemed:0,start:Date.now(),missed:[],kseen:{},kmap:{},str:{i:0,l:0,o:0,u:0},w:0,studied:[],phase:'ask'},o,{queue:q.map(e=>Object.assign({},e))});
   SES.total=SES.queue.filter(e=>e.t!=='mark').length;
   openPlayer();showEx();
 }
 function openPlayer(){
   let el=$('#player');
   if(!el){el=document.createElement('div');el.id='player';el.className='player';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Sitting');document.body.appendChild(el);el.addEventListener('click',onPlayerClick);el.addEventListener('input',onPlayerInput)}
+  closePlayer._trig=document.activeElement;
   el.hidden=false;document.body.classList.add('in-player');
+  const x=el.querySelector('[data-pl="quit"]');if(x)x.focus();
 }
+function leaveScreen(){
+  if(!SES)return;const e=SES.queue[SES.i],S=e&&SCREENS[e.t];
+  if(S&&S.onLeave&&!e._left){e._left=true;S.onLeave(e)}
+}
+function endRunApply(){leaveScreen();if(typeof applyRun==='function')applyRun()}
 function closePlayer(quiet){
-  if(SES){accrueStop();const e=SES.queue[SES.i],S=e&&SCREENS[e.t];if(S&&S.onLeave)S.onLeave(e);if(typeof stopTimers==='function')stopTimers()}
+  if(SES){accrueStop();leaveScreen();if(typeof stopTimers==='function')stopTimers()
+    if(closePlayer._trig&&closePlayer._trig.focus)try{closePlayer._trig.focus()}catch(err){} closePlayer._trig=null}
   if(dictFor&&dict)dict.stop().catch(()=>{});
   stopSay();SES=null;const el=$('#player');if(el){el.hidden=true;el.innerHTML=''}
   document.body.classList.remove('in-player');
@@ -61,7 +76,7 @@ function closePlayer(quiet){
 }
 // time on each screen counts toward its strand; a hidden page or an idle screen stops counting after five minutes
 function accrueStart(e){SES.cur={s:e&&e.strand||null,t0:Date.now()}}
-function accrueStop(){const c=SES&&SES.cur;if(!c||!c.t0)return;const dt=Math.min(300,(Date.now()-c.t0)/1000);if(c.s)SES.str[c.s]+=dt;c.t0=null}
+function accrueStop(){const c=SES&&SES.cur;if(!c||!c.t0)return;const dt=Math.min(1800,(Date.now()-c.t0)/1000);if(c.s)SES.str[c.s]+=dt;c.t0=null}
 document.addEventListener('visibilitychange',()=>{if(!SES)return;if(document.hidden)accrueStop();else if(SES.cur&&!SES.cur.t0)SES.cur.t0=Date.now()});
 function showEx(){
   accrueStop();
@@ -113,15 +128,17 @@ function gradeCustom(ok,go){
 }
 function record(e,ok){
   const first=!e.retry;
+  if(e.kn&&!e.noSeen){const kk=e.key||e.t+':'+(e.prompt||'');SES.kmap[e.kn]=SES.kmap[e.kn]||{};
+    if(first)SES.kmap[e.kn][kk]=ok;else if(ok)SES.kmap[e.kn][kk]=true;
+    SES.kseen[e.kn]=Object.values(SES.kmap[e.kn]).every(Boolean)}
   if(first){
     if(ok)SES.ok++;else{SES.bad++;SES.missed.push(e)}
     if(e.key&&SES.kind!=='audit')noteMiss(e.key,ok);
-    if(e.kn&&!e.noSeen)SES.kseen[e.kn]=(SES.kseen[e.kn]!==false)&&ok;
     if(e.wid)wdReview(e.wid,ok);
-  }
+  }else if(ok)SES.redeemed++;
   if(ok||e.noRetry||SES.kind==='audit'){SES.doneN++;return}
   if((e.tries||0)<2){
-    const tIdx=SES.queue.findIndex((x,j)=>j>SES.i&&x.t==='mark'&&x.m==='teach'),end=tIdx<0?SES.queue.length:tIdx;
+    const tIdx=SES.queue.findIndex((x,j)=>j>SES.i&&x.t==='mark'),end=tIdx<0?SES.queue.length:tIdx;
     SES.queue.splice(Math.min(SES.i+4,end),0,Object.assign({},e,{retry:true,tries:(e.tries||0)+1}));SES.total++;
   }else SES.doneN++;
 }
@@ -150,7 +167,7 @@ function mdHTML(text){return esc(text).replace(/\*\*(.+?)\*\*/g,'<strong>$1</str
 const trLine=(s,cls)=>prefs.tr==='off'?'':`<p class="tr ${cls||'ex-tr'}">${esc(tr(s))}</p>`;
 function srcHTML(e){
   let h='';
-  if(e.audioOnly)h+=`<div class="ex-audio"><button type="button" class="aud big" data-say="${esc(e.audio)}" aria-label="Play again">${ICON.spk}</button><button type="button" class="aud slow" data-say="${esc(e.audio)}" data-slow="1">Slower</button></div>`;
+  if(e.audioOnly)h+=speech?`<div class="ex-audio"><button type="button" class="aud big" data-say="${esc(e.audio)}" aria-label="Play again">${ICON.spk}</button><button type="button" class="aud slow" data-say="${esc(e.audio)}" data-slow="1">Slower</button></div>`:`<div class="ex-big"><span class="ex-big-ta" lang="ta">${esc(e.audio)}</span></div><p class="muted small center">No Tamil voice on this device, so read it instead.</p>`;
   else if(e.big)h+=`<div class="ex-big">${e.audio?`<button type="button" class="aud" data-say="${esc(e.audio)}" aria-label="Hear it">${ICON.spk}</button>`:''}<span class="ex-big-ta" lang="ta">${esc(e.big)}</span></div>${e.noTr?'':trLine(e.big,'ex-tr center')}`;
   if(e.kural)h+=`<p class="q-kural" lang="ta">${e.kural}</p>${e.kuralEn&&!prefs.taOnly?`<p class="muted small center">“${esc(e.kuralEn)}”</p>`:''}`;
   if(e.quote)h+=`<p class="ex-quote">“${esc(e.quote)}”</p>`;
@@ -223,9 +240,11 @@ function topHTML(){
 function renderPlayer(){
   const el=$('#player');if(!el||!SES)return;
   const e=SES.queue[SES.i];if(!e)return;
-  const keep=document.activeElement&&el.contains(document.activeElement)&&document.activeElement.id?document.activeElement.id:null;
+  const ae=document.activeElement&&el.contains(document.activeElement)?document.activeElement:null;
+  const keep=ae&&ae.id?ae.id:null,keepBtn=ae&&ae.dataset&&ae.dataset.pl?ae.dataset.pl+':'+(ae.dataset.i||''):null;
   el.innerHTML=`${topHTML()}<div class="pl-body"><div class="pl-in${e.retry?' is-retry':''}${SCREENS[e.t]?' scr scr-'+e.t:''}">${e.retry?'<p class="ex-tag redo">Once more</p>':''}${bodyHTML(e)}${SES.expl?explHTML():''}</div></div>${footHTML(e)}${SES.confirm?confirmHTML():''}`;
-  if(keep){const x=document.getElementById(keep);if(x&&x.tagName!=='BUTTON'){x.focus();if(x.setSelectionRange&&x.value!=null)try{x.setSelectionRange(x.value.length,x.value.length)}catch(err){}}}
+  if(keep){const x=document.getElementById(keep);if(x){x.focus();if(x.setSelectionRange&&x.value!=null)try{x.setSelectionRange(x.value.length,x.value.length)}catch(err){}}}
+  else if(keepBtn){const [pl,i]=keepBtn.split(':');const x=el.querySelector(`[data-pl="${pl}"]${i?`[data-i="${i}"]`:''}`);if(x)x.focus()}
 }
 const confirmHTML=()=>`<div class="pl-modal" role="alertdialog" aria-modal="true" aria-labelledby="qtH"><div class="pl-modal-in"><h2 id="qtH">${SES.kind==='sitting'?'End the sitting now?':SES.kind==='audit'?'Leave the audit?':'Stop here?'}</h2><p class="muted">${SES.kind==='audit'?'Nothing from this audit is saved.':'What you have done so far is kept.'}</p><div class="pl-acts col"><button type="button" class="btn primary big" data-pl="keep">Keep going</button><button type="button" class="btn ghost" data-pl="leave">${SES.kind==='sitting'?'End it':'Leave'}</button></div></div></div>`;
 
@@ -248,7 +267,7 @@ function onPlayerClick(ev){
   const a=b.dataset.pl,i=+b.dataset.i,e=SES.queue[SES.i];
   if(a==='quit'){SES.confirm=true;renderPlayer();$('#player [data-pl="keep"]').focus();return}
   if(a==='keep'){SES.confirm=false;renderPlayer();return}
-  if(a==='leave'){if(SES.kind!=='audit'&&typeof applyRun==='function')applyRun();return closePlayer()}
+  if(a==='leave'){if(SES.kind!=='audit')endRunApply();return closePlayer()}
   if(a==='close')return closePlayer();
   if(a==='dict')return startDict(b.dataset.for);
   if(a==='wander')return wander();
@@ -276,7 +295,9 @@ document.addEventListener('keydown',ev=>{
   if(!SES||$('#player').hidden)return;
   const inText=ev.target.closest&&ev.target.closest('textarea,input');
   if(ev.key==='Escape'){ev.preventDefault();SES.confirm=!SES.confirm;renderPlayer();return}
+  if(ev.key==='Tab'){const f=$$('#player button:not([disabled]), #player textarea, #player input, #player [href]').filter(x=>x.offsetParent!==null);if(f.length){const first=f[0],last=f[f.length-1];if(ev.shiftKey&&document.activeElement===first){ev.preventDefault();last.focus()}else if(!ev.shiftKey&&document.activeElement===last){ev.preventDefault();first.focus()}}return}
   if(SES.confirm)return;
+  if(ev.target.id==='plType'&&ev.key==='Enter'&&!ev.ctrlKey&&!ev.metaKey)return;
   const e=SES.queue[SES.i];if(!e)return;
   const S=SCREENS[e.t];
   if(ev.key==='Enter'&&!ev.shiftKey){
@@ -317,7 +338,7 @@ async function explain(){
   try{const res=await sample(explainPrompt(e,r),{signal:ctl.signal,onText:({text})=>paint(text)});paint(res.text)}
   catch(err){
     if(SES!==S0||!SES.expl)return;const c=err&&err.code;
-    if(c==='cancelled')return;
+    if(c==='cancelled'){SES.expl=null;renderPlayer();return}
     if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(c)){sample=null;document.body.classList.remove('has-ask');SES.expl=null;renderPlayer();return}
     SES.expl={err:c==='rate_limited'?'Too many questions for now. Try again in a little while.':'The explanation did not come through. Try again later.'};renderPlayer();
   }finally{if(explCtl===ctl)explCtl=null}

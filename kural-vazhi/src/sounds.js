@@ -18,8 +18,8 @@ const idx=n=>[...Array(n).keys()];
 const V_EX=[['அரிது','is rare, is hard',7],['ஆக்கம்','gain, prosperity',31],['இல்லை','there is no …',32],['ஈதல்','giving',223],['உலகு','the world',1],['ஊக்கம்','zeal, energy',498],
  ['எல்லா','all',260],['ஏதம்','harm',136],['ஐயம்','doubt',845],['ஒருவன்','a man, one person',181],['ஓம்பல்','cherishing, guarding',43],null];
 const C_EX={'க':['கல்வி','learning',383],'ங':['ஆங்கே','right there',788],'ச':['செல்வம்','wealth',241],'ஞ':['ஞாலம்','the world',484],'ட':['நட்பு','friendship',788],'ண':['கண்','eye',573],
- 'த':['தாய்','mother',69],'ந':['நன்று','good',108],'ப':['பொருள்','thing, meaning, wealth',751],'ம':['மக்கள்','children',66],'ய':['யாழ்','the harp',66],'ர':['அரிது','is rare',7],
- 'ல':['உலகு','the world',1],'வ':['வழி','way',846],'ழ':['மழலை','a baby\'s babble',66],'ள':['உள்ளம்','the mind',592],'ற':['அறம்','virtue',35],'ன':['மன்னவன்','the king',388]};
+ 'த':['தாய்','mother',69],'ந':['நன்று','good',108],'ப':['பொருள்','thing, meaning, wealth',751],'ம':['மக்கள்','children',66],'ய':['யாழினிது','the harp is sweet',66],'ர':['அரிது','is rare',7],
+ 'ல':['உலகு','the world',1],'வ':['வழி','way',846],'ழ':['மழலைச்சொல்','a baby\'s babble',66],'ள':['உள்ளம்','the mind',592],'ற':['அறம்','virtue',35],'ன':['மன்னவன்','the king',388]};
 // sounds Tamil keeps apart, shown with pairs of feet from the Kural
 const TRICKY=[
  {h:'ல · ள · ழ',t:'Three l sounds. ல: the tongue tip just behind the upper teeth. ள: curl the tip back and touch the roof of the mouth. ழ: curl it further back and do not touch; it is the zh of தமிழ்.',
@@ -116,7 +116,15 @@ function soundStudyHTML(id){
     <div class="tiles uyir" style="margin-top:8px">${SIGN_LIST.map((s,i)=>tileSay(m+s,readOf(m+s))).join('')}</div>
     <p class="muted small">The u and ū signs change shape from letter to letter (${ta('கு சு டு து மு ரு')}): learn those by sight. The chart of all 216 is on the script page, linked from the Path.</p>`}
   if(id==='s4')return `<p class="lede-s">These are the sounds that change a word's meaning. Hear each pair more than once; where your device has several voices, each listen may use a different one.</p>
-    <div class="tricky">${TRICKY.map(t=>`<div class="trick"><h3 lang="ta">${esc(t.h)}</h3><p>${taWrap(t.t)}</p>${t.ex.map(exRow).join('')}</div>`).join('')}</div>`;
+    <div class="tricky">${TRICKY.map(t=>`<div class="trick"><h3 lang="ta">${esc(t.h)}</h3><p>${taWrap(t.t)}</p>${t.ex.map(exRow).join('')}</div>`).join('')}</div>
+    <div class="trick"><h3>Where the tongue goes</h3>
+      <svg viewBox="0 0 300 90" style="width:100%;max-width:420px" role="img" aria-label="Tongue positions: dental touching the teeth, retroflex curled to the palate, zh curled back without touching">
+        <path d="M10 70 Q80 10 160 18 Q240 24 290 60" fill="none" stroke="currentColor" stroke-width="2"/>
+        <circle cx="30" cy="62" r="5" fill="currentColor"/><text x="18" y="86" font-size="9">த teeth</text>
+        <circle cx="150" cy="22" r="5" fill="currentColor"/><text x="128" y="86" font-size="9">ள palate, touching</text>
+        <circle cx="215" cy="38" r="5" fill="none" stroke="currentColor" stroke-width="2"/><text x="205" y="86" font-size="9">ழ no touch</text>
+      </svg>
+      <p class="small muted">Schematic only: த touches the teeth, ள curls back and touches the palate, ழ curls back and touches nothing.</p></div>`;
   return '';
 }
 // the questions of each sound lesson; listening ones only where the device can speak Tamil
@@ -131,6 +139,32 @@ function soundExercises(id){
   else if(id==='s5'){const K=kuralAt(1);shuffle(K.cirs).slice(0,4).forEach(c=>ex.push(exWordRead(c,1)));ex.push(exKOrder(K,false));ex.push(exKOrder(K,true))}
   return ex.filter(Boolean);
 }
+/* ───────────── Pronunciation Lab: produce, record, compare ─────────────
+   Perception first (hear the contrast), then beats (length and doubling are timing),
+   then your own voice against the model. Recording stays on this device. */
+// [word, gloss, beats, marked part] — beats = how long the marked part lasts: vowel length, or held closure for a double consonant
+const PRON_BEATS=[
+ ['கல்','stone',1,'க'],['கால்','leg',2,'கா'],['பல','many',1,'ப'],['பால்','milk',2,'பா'],['விடு','leave, release',1,'வி'],['வீடு','house',2,'வீ'],
+ ['கனி','fruit',1,'னி'],['கன்னி','young, unmarried',2,'ன்னி'],['படி','step, read!',1,'டி'],['பட்டி','village, list',2,'ட்டி']];
+// [word, gloss] per target sound; the retroflex set is a ladder: ல (tip forward) → ள (curled, touching) → ழ (curled, not touching)
+const PRON_REC=[
+ {sid:'dental',name:'Dental த',cue:'Tongue tip touches the back of your upper teeth. No puff of air.',words:[['தமிழ்','Tamil'],['அதிகம்','much, more'],['தாய்','mother']]},
+ {sid:'retro',name:'Retroflex ladder ல → ள → ழ',cue:'ல: tip just behind the teeth. ள: curl the tip back and touch the roof. ழ: curl further back and do not touch.',words:[['பல','many'],['அளவு','measure'],['ஒளி','light'],['பழம்','fruit'],['வாழ்வு','life']]},
+ {sid:'length',name:'Long vowels',cue:'Short = one beat, long = two full beats. Never glide or shorten the long one.',words:[['கால்','leg'],['வீடு','house'],['பால்','milk']]},
+ {sid:'gem',name:'Double consonants',cue:'The silence on the closed consonant is the sound: close, hold one extra beat, release.',words:[['கன்னி','young, unmarried'],['பட்டி','village, list']]}];
+function pronQueue(){
+  const ex=[];
+  if(canListen()){const ws=TRICKY[0].ex.map(e=>e[0]);shuffle(ws).slice(0,3).forEach(w=>ex.push(exPairHear(w,ws.filter(x=>x!==w))))}
+  PRON_BEATS.forEach(([w,g,b,m])=>ex.push({t:'beats',target:w,gloss:g,beats:b,mark:m,strand:'l',noRetry:true}));
+  // due sounds first, then never drilled, then the rest; accent tags pull their sound forward too
+  const due=new Set(soundDue()),tagSid={length:'length',retroflex:'retro',dental:'dental',puff:'dental'};
+  const topTag=Object.entries(state.acc||{}).sort((a,b)=>b[1].n-a[1].n)[0];
+  const rank=s=>due.has(s.sid)?0:topTag&&tagSid[topTag[0]]===s.sid?1:!state.snd[s.sid]?2:3;
+  [...PRON_REC].sort((a,b)=>rank(a)-rank(b)).forEach(s=>s.words.forEach(([w,g])=>ex.push({t:'record',target:w,gloss:g,sid:s.sid,sname:s.name,cue:s.cue,strand:'l',noRetry:true})));
+  [['தமிழ்','Tamil','dental'],['வாழ்வு','life','retro'],['கால்','leg','length']].forEach(([w,g,sid])=>ex.push({t:'shadow',target:w,gloss:g,sid,strand:'l',noRetry:true}));
+  return ex;
+}
+
 // what the teach-back compares your words against
 const SOUND_SUMMARY={
  s1:'Twelve vowels: six short and long pairs (அ ஆ, இ ஈ, உ ஊ, எ ஏ, ஒ ஓ) plus ஐ and ஔ. A long vowel is held about twice as long.',

@@ -1,6 +1,7 @@
 /* ───────────── shell: top bar, sheet, toast ───────────── */
 const app=$('#app');
-function applyPrefs(){document.body.classList.toggle('tr-off',prefs.tr==='off');document.body.classList.toggle('ai-free',!!prefs.aiFree)}
+function applyPrefs(){document.body.classList.toggle('tr-off',prefs.tr==='off');document.body.classList.toggle('ai-free',!!prefs.aiFree);
+  if(prefs.theme&&prefs.theme!=='auto')document.documentElement.dataset.theme=prefs.theme;else delete document.documentElement.dataset.theme}
 function refreshTop(){
   const el=$('#topStats');if(!el)return;
   const m=minsOn(dayKey()),due=kDue().length+wdDue().length;
@@ -32,7 +33,8 @@ function renderSit(){
       <li><span class="pr-n">5</span><span class="pr-t"><b>Rest</b> · ${L.rest} min with no input, so it settles</span></li>
     </ol>
     <div class="actions"><button type="button" class="btn primary big" data-sit="${len}">${ICON.sit} Begin the sitting</button>
-      ${kDue().length+wdDue().length?`<button type="button" class="btn" data-act="review">${ICON.redo} Just review what is due</button>`:''}</div>
+      ${kDue().length+wdDue().length?`<button type="button" class="btn" data-act="review">${ICON.redo} Just review what is due</button>`:''}
+      <button type="button" class="btn" data-act="lab">${ICON.mic} Pronunciation lab${soundDue().length?` · ${soundDue().length} due`:''}</button></div>
   </section>
   <section class="sec"><p class="eyebrow">The four strands · this week</p><h2>Keep them in balance</h2>${strandBarsHTML(weekLog(7),'This week by strand')}</section>
   <section class="sec two-col">
@@ -61,13 +63,16 @@ function renderPath(){
   <header class="l-head"><p class="eyebrow">${ta('வழி')} · The path</p><h1>Four stages, one idea at a time</h1>
     <p class="lede">From the sounds of the script to reading the Kural without translation. Each sitting takes the next pearl from here; you can choose a different one, or study any of them now.</p></header>
   <section class="stg${st===1?' cur':''}">${head(STAGES[0],`${s1} of ${SOUND_LESSONS.length}`,`<p class="small"><a href="#letters">The script chart</a> · ${s1<SOUND_LESSONS.length?`<button type="button" class="linkbtn" data-skip="1">I can read Tamil already: skip this stage</button>`:SOUND_LESSONS.some(s=>(state.done[s.id]||{}).skip)?`<button type="button" class="linkbtn" data-unskip="1">Undo the skip</button>`:''}</p>`)}
-    ${nodesHTML(SOUND_LESSONS.map(s=>({kind:'sound',id:s.id})),s1===SOUND_LESSONS.length)}</section>
+    ${nodesHTML(SOUND_LESSONS.map(s=>({kind:'sound',id:s.id})),s1===SOUND_LESSONS.length)}
+    <div class="panel" style="margin-top:12px"><b>Pronunciation lab</b><p class="small muted">Produce, don't just recognise: beat drills for long vowels and double consonants, the ல → ள → ழ ladder, and recording yourself against the model (kept on this device). Self-ratings come back spaced, like words.</p>
+      <button type="button" class="btn" data-act="lab">${ICON.mic} Open the lab${soundDue().length?` · ${soundDue().length} sounds due`:''}</button></div></section>
   <section class="stg${st===2?' cur':''}">${head(STAGES[1],`${s2} of ${S2_SEQ.length}`,s2<S2_SEQ.length?`<p class="small"><button type="button" class="linkbtn" data-skip="2">I know these: go straight to the whole Kural</button></p>`:S2_SEQ.some(x=>(state.done[x.id]||{}).skip)?`<p class="small"><button type="button" class="linkbtn" data-unskip="2">Undo the skip</button></p>`:'')}
     ${nodesHTML(S2_SEQ,s2===S2_SEQ.length)}</section>
   <section class="stg${st===3?' cur':''}">${head(STAGES[2],`${kCount()[2]+kCount()[3]+kCount()[4]} kurals tested`)}
     <div class="lib-anc">${anchorCardHTML()}</div>
     ${c?`<div class="anc-ks">${chKurals(c).map(n=>`<a class="anc-k p${kStage(n)}" href="#kural-${n}" title="${PHASE[kStage(n)]}"><span class="tnum">${n}</span><small>${PHASE[kStage(n)]}</small></a>`).join('')}</div>
-      <p class="small"><a href="#kural">Choose another chapter</a>. When this one is tested through, the next sitting suggests one with familiar words.</p>`:''}
+      <p class="small"><a href="#kural">Choose another chapter</a>. When this one is tested through, the next sitting suggests one with familiar words.</p>
+      <div class="actions"><button type="button" class="btn" data-chstudy="${c}">Study this chapter in order · first 3 kurals</button></div>`:''}
     ${pipKey()}</section>
   <section class="stg${st===4?' cur':''}${s4Open()?'':' locked'}">${head(STAGES[3],s4Open()?'Open':`${known} of 20 kurals internalised`)}
     ${s4Open()?`<label class="set-row sw" for="setTaOnly"><div><b>Tamil only</b><p class="muted small">Hide English translations in exercises and reading. Explain in Tamil; use your own words when one is missing.</p></div><input type="checkbox" id="setTaOnly"${prefs.taOnly?' checked':''}></label>
@@ -140,6 +145,11 @@ function renderRecord(){
     <div class="stat"><span class="num tnum">${cnt[3]}</span><span class="lab">internalising</span></div>
     <div class="stat"><span class="num tnum">${wdLive().filter(id=>state.wd[id].g&&!state.wd[id].pat).length}</span><span class="lab">words in review</span></div>
   </div>
+  <section class="sec"><p class="eyebrow">Pronunciation</p><h2>Your sounds</h2>
+    ${PRON_REC.map(s=>{const o=state.snd[s.sid];return `<div class="aud-row"><span>${esc(s.name)}</span><span class="smeter" role="img" aria-label="Strength ${o?o.b||0:0} of 8">${[1,2,3,4,5,6,7,8].map(i=>`<i${o&&i<=(o.b||0)?' class="on"':''}></i>`).join('')}</span><span class="small">${o?(o.d<=Date.now()?'Due':'Next '+fmtDate(o.d)):'Not started'}</span></div>`}).join('')}
+    <div class="actions"><button type="button" class="btn" data-act="lab">${ICON.mic} Pronunciation lab</button></div>
+    ${Object.keys(state.acc||{}).length?`<p class="small muted">What went wrong, by your tags: ${Object.entries(state.acc).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>`${esc(k)} ×${v.n}`).join(' · ')}</p>`:''}
+    ${tog('setNoGuide','noGuide','Hide the guide until after you try','In the lab, the English gloss stays hidden until you reveal it, so spelling cannot pull your accent.')}</section>
   <section class="sec"><p class="eyebrow">This week</p><h2>The four strands</h2>${strandBarsHTML(weekLog(7),'This week by strand')}
     <p class="gram-b small">${STRANDS.map(s=>`<b>${esc(s.name)}</b> (${esc(s.vk)}): ${esc(s.d)}`).join(' ')}</p></section>
   <section class="sec"><p class="eyebrow">Consistency</p><h2>Last five weeks</h2>${sitCal()}</section>
@@ -156,11 +166,14 @@ function renderRecord(){
       <div class="set-row"><div><b>Sitting length</b><p class="muted small">The default on the Sit page.</p></div><div class="seg" role="group" aria-label="Sitting length">${Object.keys(LENS).map(k=>`<button type="button" data-len="${k}" aria-pressed="${prefs.len===k}">${esc(LENS[k].label)}</button>`).join('')}</div></div>
       <div class="set-row"><div><b>Breathing</b><p class="muted small">The count used while settling.</p></div><div class="seg" role="group" aria-label="Breathing pattern">${Object.keys(BREATHS).map(k=>`<button type="button" data-breath="${k}" aria-pressed="${prefs.breath===k}">${esc(BREATHS[k].label)}</button>`).join('')}</div></div>
       <div class="set-row"><div><b>Reading guide</b><p class="muted small">How Tamil is spelled out in English letters.</p></div><div>${segHTML()}</div></div>
+      <div class="set-row"><div><b>Theme</b><p class="muted small">Auto follows your device.</p></div><div class="seg" role="group" aria-label="Theme">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,l])=>`<button type="button" data-theme="${k}" aria-pressed="${(prefs.theme||'auto')===k}">${l}</button>`).join('')}</div></div>
       ${tog('setHide','hideEn','Try before translations','In chapter pages, English stays hidden until you ask for it.')}
       ${tog('setTaOnly','taOnly','Tamil only','No English in exercises and reading (Stage 4).')}
       ${tog('setAi','aiFree','No Claude','Turns off every Claude feature, for bare-metal practice. Audits are always without Claude.')}
       ${tog('setSfx','sfx','Sounds','A soft tone for answers and a bell at the start and end of rest.')}
       ${tog('setAuto','auto','Play Tamil automatically','When a voice is available.')}
+      <div class="set-row"><div><b>Backup</b><p class="muted small">Download your progress as a file, or restore from one. Restoring replaces what is here.</p></div>
+        <div class="actions"><button type="button" class="btn ghost" data-act="export">Download backup</button><label class="btn ghost" for="impFile">Restore…</label><input id="impFile" type="file" accept="application/json" class="sr"></div></div>
       <div class="set-row"><div><b>Reset progress</b><p class="muted small">Clears kurals, words, sittings and audits${remote?' on every device':' in this browser'}.</p></div>
         <div class="actions">${resetAsk?`<span class="small">Erase everything?</span><button type="button" class="btn danger" data-act="reset-yes">Erase</button><button type="button" class="btn ghost" data-act="reset-no">Keep it</button>`:`<button type="button" class="btn ghost" data-act="reset">Reset…</button>`}</div></div>
     </div></section>`;
@@ -179,9 +192,9 @@ function renderMethod(){
   ${sec('Worked examples first','Then the help fades',`<p class="gram-b">A beginner learns best from fully worked examples, so the first kurals are explained word by word. As you go, more of each explanation is held back until you have tried it yourself, and if you already read Tamil you can skip ahead: help that experts do not need gets in their way.</p>`)}
   ${sec('Ear and voice before meaning','Gross to subtle',`<p class="gram-b">The path starts with the sounds of the script, heard in Kural words, with the pairs Tamil keeps apart (ல ள ழ, ர ற, long and short vowels) heard in more than one voice where your device allows.</p>`)}
   ${sec('What recurs, first','The commonest patterns',`<p class="gram-b">Most feet of the Kural occur once, so learning them by frequency gains little. Its grammar is what recurs: a few dozen endings and small words carry most kurals, and they are taught one at a time, then mixed so you learn to tell them apart.</p>`)}
-  ${sec('Four strands','A quarter each',`<p class="gram-b">Time is balanced between meaning-focused input (hearing and reading), language-focused study (sounds, words, patterns, recall), your own output (explaining and teaching back) and fluency (known kurals only, faster). The Sit page shows the week's balance, and each plan leans toward the strand that is behind.</p>`)}
+  ${sec('Four strands','Balanced over the week',`<p class="gram-b">Time is balanced between meaning-focused input (hearing and reading), language-focused study (sounds, words, patterns, recall), your own output (explaining and teaching back) and fluency (known kurals only, faster) — Nation's four strands, aiming at roughly a quarter each over a week, not inside every sitting. The Sit page shows the week's balance, and each plan leans toward the strand that is behind. The Vedantic cycle applies per kural: hear it (Shravana), test it (Manana), then live with it in spaced recall (Nididhyasana).</p>`)}
   ${sec('Claude as friction, not a crutch','The guardrails',`<p class="gram-b">Leaning on AI raises practice scores and lowers what you can do alone. So Claude only comes in after you have tried: it questions your reading instead of translating, gives prompts instead of corrections, and explains a wrong answer only once you have given yours. Turn it off entirely on the Record page for bare-metal sittings; audits never use it.</p>`)}
-  ${sec('No self-deception','Audits',`<p class="gram-b">Every four weeks, an unaided audit: recall your kurals from their meaning alone, read an unseen chapter and count the feet you do not know, and explain one kural without notes. If it shows gaps, new material pauses for a week while you reinforce what you have.</p>`)}
+  ${sec('No self-deception','Audits',`<p class="gram-b">Every four to six weeks, an unaided audit: recall your kurals from their meaning alone, read an unseen chapter and count the feet you do not know, and explain one kural without notes. If it shows gaps, new material pauses for a week while you reinforce what you have.</p>`)}
   ${sec('What it does not claim','The golden mean',`<p class="gram-b">No austerities and no forcing: “All austerities to gain concentration of the mind are a mistake.” Sleep, eat and rest in moderation. And no claim of photographic memory: what transfers from the old disciplines is the conservation of attention, not magic.</p>`)}
   <p class="muted small" style="margin-top:32px">Quotations are Vivekananda's, from the document you supplied, which also gives the research behind each calibration.</p>`;
 }
@@ -209,7 +222,7 @@ const TAB_OF={lesson:'path',letters:'path',method:'sit',chapter:'kural',kread:'k
 function route(){
   let h=location.hash.replace('#','');let m;
   const pv=view,pk=curK;
-  if(SES){applyRun();closePlayer(true)}
+  if(SES){endRunApply();closePlayer(true)}
   closeSheet();
   if(ALIAS[h])h=ALIAS[h];
   if(VIEWS.includes(h))view=h;
@@ -219,6 +232,7 @@ function route(){
   else view='sit';
   if(brkCtl){brkCtl.abort();brkCtl=null}
   if(aiCtl){aiCtl.abort();aiCtl=null}
+  if(typeof askCtl!=='undefined'&&askCtl){askCtl.abort();askCtl=null}
   scrollId=view==='chapter'&&pv==='kread'&&pk&&pk.ch===curCh?'kc-'+pk.n:null;
   resetAsk=false;
   render(true);
@@ -245,12 +259,14 @@ document.addEventListener('click',e=>{
   const sit=t.closest('[data-sit]');if(sit)return startSitting(sit.dataset.sit);
   const ln=t.closest('[data-len]');if(ln){prefs.len=ln.dataset.len;savePrefs();rerender();return}
   const br=t.closest('[data-breath]');if(br){prefs.breath=br.dataset.breath;savePrefs();rerender();return}
+  const th=t.closest('[data-theme]');if(th){prefs.theme=th.dataset.theme;savePrefs();applyPrefs();rerender();return}
   const st=t.closest('[data-study]');if(st){const P=pearlFrom(st.dataset.study);if(P)startQuick(P);return}
   const pk=t.closest('[data-pick]');if(pk){const P=pearlFrom(pk.dataset.pick);if(P){pickPearl(P);toast('That is the next sitting\'s pearl.');rerender()}return}
   const sk=t.closest('[data-skip]');if(sk){skipStage(+sk.dataset.skip,true);persist();rerender();return}
   const us=t.closest('[data-unskip]');if(us){skipStage(+us.dataset.unskip,false);persist();rerender();return}
   const an=t.closest('[data-anchor]');if(an){setAnchor(+an.dataset.anchor);toast(`Chapter ${an.dataset.anchor} is your anchor. Each sitting takes its next kural.`);rerender();return}
   const rc=t.closest('[data-readch]');if(rc)return startRead(+rc.dataset.readch);
+  const cs=t.closest('[data-chstudy]');if(cs)return startChapterStudy(+cs.dataset.chstudy);
   const sa=t.closest('[data-sayall]');if(sa){if(!sayLines(chKurals(+sa.dataset.sayall).map(n=>kText(kuralAt(n)))))toast('This device has no Tamil voice here.');return}
   const ks=t.closest('[data-kshow]');if(ks){const n=+ks.dataset.kshow;shown.add(n);const box=$('#km-'+n);if(box)box.innerHTML=kMeaningHTML(kuralAt(n));return}
   const ka=t.closest('[data-katt]');if(ka){const v=($('#kAtt')||{}).value||'';if(v.trim().length<2){toast('Write a word or two first, or choose “Show me first”.');return}saveAttempt(curK.n,v.trim());kHeard(curK.n);persist();rerender();return}
@@ -276,19 +292,26 @@ document.addEventListener('click',e=>{
   const a=t.closest('[data-act]');if(!a)return;
   const act=a.dataset.act;
   if(act==='review')startReview();
+  else if(act==='lab')startPronLab();
+  else if(act==='export'){const b=new Blob([JSON.stringify(state)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='kural-vazhi-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
   else if(act==='reset'){resetAsk=true;rerender()}
   else if(act==='reset-no'){resetAsk=false;rerender()}
-  else if(act==='reset-yes'){resetAsk=false;const leg=state.legacy;state=emptyState();if(leg)state.legacy=leg;persist();toast('Progress erased.');rerender()}
+  else if(act==='reset-yes'){resetAsk=false;const leg=state.legacy;state=emptyState();if(leg)state.legacy=leg;
+    try{const ks=[];for(let i=0;i<localStorage.length;i++)ks.push(localStorage.key(i));ks.filter(k=>k&&(/kural-vazhi:(att|brk):/.test(k)||k==='kural-vazhi:v2-backup'||k==='kural-vazhi:dev')).forEach(k=>localStorage.removeItem(k))}catch(err){}
+    persist();toast('Progress erased.');rerender()}
 });
 document.addEventListener('change',e=>{
   const k=e.target.dataset&&e.target.dataset.pref;
   if(k){prefs[k]=e.target.checked;savePrefs();applyPrefs();if(k==='sfx'&&prefs.sfx)SFX.ok();if(k==='aiFree'||k==='hideEn'||k==='taOnly')rerender()}
   else if(e.target.id==='setTaOnly'){prefs.taOnly=e.target.checked;savePrefs();rerender()}
+  else if(e.target.id==='impFile'){const f=e.target.files&&e.target.files[0];if(!f)return;
+    f.text().then(txt=>{try{const s=migrate(JSON.parse(txt));if(!s)throw new Error('bad');
+      state=s;persist();toast('Backup restored.');rerender()}catch(err){toast('That file is not a Kural Vazhi backup.')}})}
 });
 app.addEventListener('input',e=>{
   const id=e.target.id;
   if(id==='wordsQ')filterWords(e.target.value);
-  else if(id==='famQ')famSearch(e.target.value);
+  else if(id==='famQ'){clearTimeout(famSearch._t);famSearch._t=setTimeout(()=>famSearch(e.target.value),150)}
   else if(id==='libQ'){clearTimeout(libT);libT=setTimeout(runLibSearch,140)}
 });
 app.addEventListener('submit',e=>{
@@ -301,6 +324,7 @@ app.addEventListener('submit',e=>{
 document.addEventListener('keydown',e=>{if(SES)return;if(e.key==='Escape'&&sheetEl)closeSheet()});
 
 $$('[data-ic]').forEach(el=>{el.innerHTML=ICON[el.dataset.ic]||''});
+window.addEventListener('pagehide',()=>{if(SES){try{endRunApply()}catch(e){}persist()}});
 route();
 if(!prefs.welcomed&&firstRun&&view==='sit')showWelcome();
 else if((migrated||state.legacy)&&!prefs.v3seen&&view==='sit')showRebuilt();

@@ -547,4 +547,8 @@ body.ai-free .ask,body.ai-free .ask-only,body.ai-free .att-ai{display:none!impor
 .dict-b{margin-top:8px}
 .dict-b.on{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
 .dict-p{display:block;margin-top:4px;min-height:1em}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.icon{min-width:44px;min-height:44px}
+.pl-x{min-width:44px;min-height:44px}
+.sh-d{min-width:44px;min-height:44px}
 .ex-type+.dict-b,.ta-type+.dict-b{margin-right:8px}

@@ -1,0 +1,132 @@
+// Focused regression checks for the audit fixes. Run: node tests/check.mjs (from kural-vazhi/)
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const src = name => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8');
+const store = new Map();
+const localStorage = {
+  getItem: k => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => store.set(k, String(v)),
+  removeItem: k => store.delete(k),
+};
+const sandbox = { console, setTimeout, clearTimeout, setInterval, clearInterval, Math, Date, JSON, localStorage };
+sandbox.window = sandbox;
+sandbox.globalThis = sandbox;
+sandbox.document = { body: { classList: { toggle() {} } }, addEventListener() {} };
+sandbox.matchMedia = () => ({ matches: false });
+vm.createContext(sandbox);
+for (const f of ['tamil.js', 'kurals.js', 'kural-data.js', 'core.js', 'method.js', 'sounds.js', 'letters.js', 'library.js', 'kural-page.js', 'player.js', 'sitting.js'])
+  vm.runInContext(src(f).replace('"use strict";', ''), sandbox, { filename: f });
+const run = expr => vm.runInContext(expr, sandbox);
+
+let fails = 0;
+const eq = (name, got, want) => { const ok = got === want; if (!ok) fails++; console.log(`${ok ? 'ok' : 'FAIL'} ${name}: got ${JSON.stringify(got)}${ok ? '' : ' want ' + JSON.stringify(want)}`); };
+const ok = (name, cond, extra = '') => { if (!cond) fails++; console.log(`${cond ? 'ok' : 'FAIL'} ${name} ${extra}`); };
+
+// transliteration: no doubled digraphs, intervocalic ப voiced
+ok('spoken அச்சம் has no chch', !run(`spokenWord('அச்சம்')`).includes('chch'), run(`spokenWord('அச்சம்')`));
+ok('spoken எழுத்தெல்லாம் has no thth', !run(`spokenWord('எழுத்தெல்லாம்')`).includes('thth'), run(`spokenWord('எழுத்தெல்லாம்')`));
+eq('spoken மரபினார் voices ப', run(`spokenWord('மரபினார்')`), 'marabinaar');
+eq('spoken படும் keeps initial p', run(`spokenWord('படும்')`).startsWith('p'), true);
+
+// corpus shape
+eq('KT rows', run(`KT.split('\\n').length`), 1330);
+ok('KT rows all 5 fields', run(`KT.split('\\n').every(r => r.split('|').length === 5)`));
+
+// patterns: no shared forms, no bare யான் in cause
+ok('no PATTERNS form in two patterns', run(`{const seen={};let dup='';for(const p of PATTERNS)for(const f of p.forms){if(seen[f])dup=f;seen[f]=p.id}dup}`) === '');
+ok("cause forms have no bare யான்", !run(`PBY.cause.forms.includes('யான்')`));
+ok("fut forms have no போலும்", !run(`PBY.fut.forms.includes('போலும்')`));
+
+// spaced recall: a failed recall must not promote Heard -> Tested
+run(`state = emptyState(); kHeard(1); kReview(1, false);`);
+eq('failed recall keeps phase Heard', run(`kp(1)`), 1);
+
+// remote merge must reject poison-pill entries
+run(`state = emptyState(); mergeRemote({v:3, kr:{1:{p:99,b:99,d:Infinity,t:Date.now()+1e13}}, wd:{}, done:{}, miss:{}, aud:{}, log:{}});`);
+ok('poison kr entry rejected', run(`state.kr[1] === undefined || (state.kr[1].p <= 3 && state.kr[1].b <= 8)`), JSON.stringify(run(`state.kr[1] || null`)));
+
+// sitting plan: every fits item must end inside the focus block
+{
+  const plan = run(`planSitting('short')`);
+  let t = 0, good = true;
+  for (const it of plan.items) { if (it.fits && t + it.est > plan.lens.focus) good = false; t += it.est; }
+  ok('plan fits ends within focus', good, JSON.stringify(plan.items.map(i => [i.kind, i.est, i.fits])));
+}
+ok('all sitting lengths rest >= 12 min', run(`Object.values(LENS).every(l => l.rest >= 12)`), JSON.stringify(run(`Object.values(LENS).map(l => l.rest)`)));
+
+// prefs defaults cover every key the code dereferences on first run
+for (const k of ['split', 'noListenUntil', 'libPal', 'welcomed', 'v3seen', 'theme'])
+  ok(`prefs.${k} declared`, run(`'${k}' in prefs`));
+
+// pronunciation lab: queue shape and spaced sound review
+run(`try{canListen=()=>false}catch(e){}`);
+{
+  const q = run(`pronQueue()`);
+  ok('lab queue has beats screens', q.some(e => e.t === 'beats'));
+  ok('lab queue has record screens', q.some(e => e.t === 'record'));
+  ok('lab record screens cover retroflex ladder', q.some(e => e.t === 'record' && e.sid === 'retro'));
+  ok('lab beats include a 2-beat long vowel', q.some(e => e.t === 'beats' && e.beats === 2));
+}
+run(`state = emptyState(); soundReview('retro', false);`);
+ok('failed sound rating stays low and due soon', run(`state.snd.retro.b === 0 && state.snd.retro.d <= Date.now() + 11*60e3`));
+run(`soundReview('retro', true); soundReview('retro', true);`);
+ok('passed sound ratings advance the box', run(`state.snd.retro.b === 2`), JSON.stringify(run(`state.snd.retro`)));
+ok('lab queue has shadowing screens', run(`pronQueue().some(e => e.t === 'shadow')`));
+run(`state = emptyState(); accAdd('length'); accAdd('length');`);
+eq('accent log counts tags', run(`state.acc.length.n`), 2);
+ok('seers fall back to tokens', run(`kuralAt(1).seers.length === kuralAt(1).cirs.length`));
+ok('shadow screen registered in source', src('sitting.js').includes('SCREENS.shadow'));
+ok('waveform analysis in source', src('sitting.js').includes('decodeAudioData'));
+ok('export/import in source', src('app.js').includes("data-act=\"export\"") || src('app.js').includes('impFile'));
+
+// worked lessons: 24, every new lesson's words cover all 7 feet and match KT
+eq('worked lessons count', run(`LESSONS.length`), 24);
+for (const n of [7, 34, 131, 666]) {
+  ok(`lesson ${n} exists`, run(`!!BY_N[${n}]`));
+  ok(`lesson ${n} words cover 7 feet`, run(`new Set(BY_N[${n}].words.flatMap(w => w.cs)).size === 7`));
+}
+ok('all lessons have 7 feet', run(`LESSONS.every(L => L.cirs.length === 7)`));
+// comprehension questions generate for a library kural
+ok('meaning question generates', run(`{const e = exKMeaning(kuralAt(500)); e.t === 'pick' && e.opts.length >= 3 && e.opts[e.ans].label.length > 0}`));
+ok('chapter question generates', run(`{const e = exKChapter(kuralAt(500)); e.t === 'pick' && e.opts[e.ans] !== undefined}`));
+// seer overrides: exactly the token-anomalous kurals, 7 seers each
+ok('seer overrides cover anomalies', run(`{const want = [42,60,70,74,143,211,542,689,976,1081]; want.every(n => (SEER_OVERRIDES[n] || []).length === 7)}`));
+ok('seers are 7 where overridden', run(`kuralAt(60).seers.length === 7 && kuralAt(42).seers.length === 7`));
+
+// Gemini-review regressions
+run(`state = emptyState(); kHeard(1); kReview(1, true);`);
+eq('initial study reaches Tested (p2)', run(`kStage(1)`), 2);
+run(`kReview(1, true); kReview(1, true); kReview(1, true); kReview(1, true);`);
+ok('not assimilated after 4 spaced recalls', run(`!kAssim(1) && kp(1) === 3`));
+run(`kReview(1, true);`);
+ok('assimilated after 5 spaced recalls', run(`kAssim(1) && kStage(1) === 4`));
+eq('WORKED covers all lessons', run(`WORKED.length`), 24);
+ok('S2_SEQ includes new lessons', run(`[7, 34, 131, 666].every(n => WORKED.includes(n))`));
+run(`state = emptyState(); mergeRemote({v:3, acc:{length:{n:2, t:Date.now()}}});`);
+eq('remote acc merged', run(`state.acc.length.n`), 2);
+ok('Tamil length error scores below 1', run(`simTa('குற்றம்', 'கூற்றம்') < 1`), String(run(`simTa('குற்றம்', 'கூற்றம்')`)));
+eq('Tamil exact recall scores 1', run(`simTa('கற்க கசடற', 'கற்க கசடற')`), 1);
+ok('romanized recall still passes', run(`simTa('karka kasadara', 'கற்க கசடற') >= 0.85`), String(run(`simTa('karka kasadara', 'கற்க கசடற')`)));
+eq('foot-final ச reads ch', run(`spokenWord('தன்மகனைச்')`), 'thanmaganaich');
+eq('foot-final ங் reads ng', run(`spokenWord('சாலுங்')`), 'saalung');
+ok('markEn does not corrupt entities', !run(`markEn('The "Primal Deity"', 'god qu')`).includes('&<mark>'));
+ok('markEn marks whole words once', run(`markEn('earthly plain', 'earth ma')`).includes('<mark>earthly</mark>'));
+run(`state = emptyState(); SES = {kind:'lab', smap:{retro:[true, true, false]}, kseen:{}, str:{i:0, l:0, o:0, u:0}, start:Date.now(), queue:[], i:0}; applyRun();`);
+eq('one lab run advances a sound one box', run(`state.snd.retro.b`), 1);
+{
+  const css = readFileSync(new URL('../src/fonts.css', import.meta.url), 'utf8');
+  const blobs = [...css.matchAll(/base64,([A-Za-z0-9+/=]+)/g)].map(m => m[1]);
+  ok('no duplicate font blobs', new Set(blobs).size === blobs.length, `${blobs.length} faces`);
+  ok('fonts.css under 500 KB', blobs.join('').length < 500 * 1024, `${Math.round(blobs.join('').length / 1024)} KB of base64`);
+}
+
+// static gates (source-level, where the behaviour is a one-line guard)
+const all = ['tamil.js','kurals.js','kural-data.js','core.js','method.js','sounds.js','letters.js','library.js','kural-page.js','player.js','sitting.js','app.js'].map(src).join('\n');
+ok('ask() gated on aiOn', /function ask\(q\)\{[^}]*aiOn\(\)/.test(src('kural-page.js')));
+ok('audit dictation suppressed', /const dictBtn=[^;]*audit/.test(src('sitting.js')));
+ok('shell has viewport', src('shell.html').includes('name="viewport"'));
+ok('audit pass uses coverage', /pass\s*=\s*[^;]*cov/.test(src('sitting.js')) || src('sitting.js').includes('cov>='));
+
+console.log(fails ? `\n${fails} FAILURES` : '\nALL PASS');
+process.exit(fails ? 1 : 0);
