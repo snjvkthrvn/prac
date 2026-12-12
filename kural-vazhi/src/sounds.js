@@ -100,22 +100,39 @@ function exFromSd(key){
   }catch(e){}
   return null;
 }
-const tileSay=(t,sub,extra)=>`<button type="button" class="tile" data-say="${esc(t)}"><span class="big" lang="ta">${esc(t)}</span><span class="tl">${esc(sub)}</span>${extra||''}</button>`;
+const tileSay=(t,sub,extra,selected)=>`<button type="button" class="tile" data-say="${esc(t)}"${selected==null?'':` data-pl="sound" aria-pressed="${selected===t}"`}><span class="big" lang="ta">${esc(t)}</span><span class="tl">${esc(sub)}</span>${extra||''}</button>`;
 const exRow=([w,g,n])=>`<div class="say-row"><span class="sw" lang="ta">${esc(w)}</span><span class="sg"><span class="tl">${esc(isoWord(w))}</span> · ${esc(g)}${exWhere(n)}</span><button type="button" class="icon spk" data-say="${esc(w)}" aria-label="Hear ${esc(w)}">${SPK}</button></div>`;
-// the study card that opens each sound lesson
-function soundStudyHTML(id){
-  if(id==='s1')return `<p class="lede-s">Tamil calls vowels ${ta('உயிர்')}, “life”. Tap each one, listen, and say it back aloud before you go on. Long vowels (${ta('நெடில்')}) are held about twice as long as short ones (${ta('குறில்')}).</p>
-    <div class="tiles uyir">${VOWELS.map((v,i)=>tileSay(v,vLab(i),`<span class="tag">${esc(VOWEL_HINT[i])}</span>`)).join('')}</div>
-    <h3 class="s-h">In the Kural</h3><div class="say-list">${V_EX.filter(Boolean).map(x=>exRow(x)).join('')}</div>
-    <p class="muted small">${ta('ஔ')} is so rare that no foot of the Kural begins with it.</p>`;
-  if(id==='s2')return `<p class="lede-s">Consonants are ${ta('மெய்')}, “body”: a consonant alone carries the dot ${ta('்')}. They come in three families. Tap each, listen, say it.</p>
-    ${MEI.map(([n,e,cs])=>`<div class="mei-row"><div class="rl"><b lang="ta">${n}</b><span class="muted">${e}</span></div><div class="tiles">${[...cs].map(c=>tileSay(c+'்',CONS_INFO[c][2])).join('')}</div></div>`).join('')}
-    <h3 class="s-h">In the Kural</h3><div class="say-list">${CONS18.map(c=>exRow(C_EX[c])).join('')}</div>`;
+function soundExample(letter){
+  const i=VOWELS.indexOf(letter),vowel=i!==-1;
+  const hint=vowel?VOWEL_HINT[i]:CONS_INFO[letter[0]][1];
+  const example=vowel?V_EX[i]:C_EX[letter[0]];
+  const title=`<p class="sound-hint"><b lang="ta">${esc(letter)}</b> ${esc(hint)}</p>`;
+  if(!example)return title+`<p class="small">No foot of the Kural begins with ${ta('ஔ')}. Say <em>au</em> slowly.</p>`;
+  const [word,gloss,n]=example;
+  return title+`<div class="sound-word">
+    <span><b lang="ta">${esc(word)}</b>${prefs.tr==='off'?'':` <span class="tr">${esc(readOf(word))}</span>`}</span>
+    <span class="small">${esc(gloss)} · Kural ${n}</span>
+    <button type="button" class="icon spk" data-say="${esc(word)}" aria-label="Hear ${esc(word)}">${SPK}</button>
+  </div>`;
+}
+// Tapping a letter always gives a visual example, even on devices without a Tamil voice.
+function soundStudyHTML(id,selected){
+  if(id==='s1'||id==='s2'){
+    const vowels=id==='s1',letter=selected||(vowels?'அ':'க்');
+    const intro=vowels?`Tamil calls vowels ${ta('உயிர்')}, “life”. Hold long vowels for twice as long as short ones.`:
+      `Tamil calls consonants ${ta('மெய்')}, “body”. A dot above a letter marks a consonant on its own.`;
+    const grid=vowels?`<div class="tiles uyir">${VOWELS.map((v,i)=>tileSay(v,vLab(i),`<span class="tag">${[0,2,4,6,9].includes(i)?'short':'long'}</span>`,letter)).join('')}</div>`:
+      MEI.map(([n,e,cs])=>`<div class="mei-row"><div class="rl"><b lang="ta">${n}</b><span class="muted">${e}</span></div><div class="tiles">${[...cs].map(c=>tileSay(c+'்',CONS_INFO[c][2],'',letter)).join('')}</div></div>`).join('');
+    return `<p class="lede-s">${intro} ${voiceText('Tap a letter to hear it and see an example.','Choose a letter, then say the example aloud.')}</p>
+      ${grid}
+      <div id="soundExample" class="sound-example" aria-live="polite" aria-atomic="true">${soundExample(letter)}</div>
+      <details><summary>All examples from the Kural</summary><div class="say-list">${(vowels?V_EX.filter(Boolean):CONS18.map(c=>C_EX[c])).map(exRow).join('')}</div></details>`;
+  }
   if(id==='s3'){const c='க',m='ம';return `<p class="lede-s">${ta('உயிர்மெய்')}, “a body with life”: a consonant takes a vowel by adding a sign. Some signs go after the letter, some below it, some before it, and some on both sides.</p>
     <div class="tiles uyir">${SIGN_LIST.map((s,i)=>tileSay(c+s,readOf(c+s),`<span class="eq" lang="ta">${c}் + ${VOWELS[i]}</span>`)).join('')}</div>
     <div class="tiles uyir" style="margin-top:8px">${SIGN_LIST.map((s,i)=>tileSay(m+s,readOf(m+s))).join('')}</div>
     <p class="muted small">The u and ū signs change shape from letter to letter (${ta('கு சு டு து மு ரு')}): learn those by sight. The chart of all 216 is on the script page, linked from the Path.</p>`}
-  if(id==='s4')return `<p class="lede-s">These are the sounds that change a word's meaning. Hear each pair more than once; where your device has several voices, each listen may use a different one.</p>
+  if(id==='s4')return `<p class="lede-s">One sound can change a word’s meaning. ${voiceText('Listen to each pair twice and repeat it aloud.','Read each pair aloud and notice where your tongue moves.')}</p>
     <div class="tricky">${TRICKY.map(t=>`<div class="trick"><h3 lang="ta">${esc(t.h)}</h3><p>${taWrap(t.t)}</p>${t.ex.map(exRow).join('')}</div>`).join('')}</div>
     <div class="trick"><h3>Where the tongue goes</h3>
       <svg viewBox="0 0 300 90" style="width:100%;max-width:420px" role="img" aria-label="Tongue positions: dental touching the teeth, retroflex curled to the palate, zh curled back without touching">
@@ -125,6 +142,14 @@ function soundStudyHTML(id){
         <circle cx="215" cy="38" r="5" fill="none" stroke="currentColor" stroke-width="2"/><text x="205" y="86" font-size="9">ழ no touch</text>
       </svg>
       <p class="small muted">Schematic only: த touches the teeth, ள curls back and touches the palate, ழ curls back and touches nothing.</p></div>`;
+  if(id==='s5'){
+    const K=kuralAt(1);
+    return `<p class="lede-s">Read Kural 1 one foot (${ta('சீர்')}) at a time.${voiceText(' Tap the speaker to hear each foot.','')} On the next screen, join them into two lines.</p>
+      ${K.lines.map((line,i)=>`<h3 class="s-h">Line ${i+1}</h3><div class="say-list">${line.map((c,j)=>`<div class="say-row">
+        <span class="sw" lang="ta">${esc(c)}</span>
+        <span class="sg tr">${prefs.tr==='off'?'':esc(tr(K.raw[i][j]))}</span>
+        <button type="button" class="icon spk" data-say="${esc(c)}" aria-label="Hear ${esc(c)}">${SPK}</button></div>`).join('')}</div>`).join('')}`;
+  }
   return '';
 }
 // the questions of each sound lesson; listening ones only where the device can speak Tamil

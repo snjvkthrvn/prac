@@ -174,6 +174,10 @@ main{padding-block:28px 56px}
 .icon{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--accent);cursor:pointer;flex:none}
 .icon:hover{border-color:var(--accent)}
 body.no-speech .spk{display:none!important}
+body:not(.no-speech) .no-voice{display:none}
+button.cir[data-say]:disabled,button.tile[data-say]:disabled{cursor:text;user-select:text;box-shadow:none}
+button.cir[data-say]:disabled:hover{background:none}
+button.tile[data-say]:disabled:hover{border-color:var(--line)}
 .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
 .seg button{border:0;background:transparent;padding:9px 12px;font-size:.88rem;font-weight:600;color:var(--ink-2);cursor:pointer}
@@ -982,7 +986,8 @@ body.ai-free .ask,body.ai-free .ask-only,body.ai-free .att-ai{display:none!impor
 .ls-acts{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .shadow{padding:14px 16px;border:1px dashed var(--line);border-radius:14px}
 .shadow p{margin:0 0 8px}
-.sh-dots{display:flex;flex-wrap:wrap;gap:clamp(4px,calc(20vw - 60px),10px);margin:6px 0}
+.sh-dots{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+@media (max-width:375px){.shadow .sh-dots{max-width:144px}}
 .sh-d{width:32px;height:32px;border-radius:50%;border:2px solid var(--line);background:var(--surface);cursor:pointer}
 .sh-d.on{background:var(--accent);border-color:var(--accent)}
 .wk-words{margin-top:12px;border-bottom:1px solid var(--line)}
@@ -995,6 +1000,22 @@ body.ai-free .ask,body.ai-free .ask-only,body.ai-free .att-ai{display:none!impor
 .wk-gram h3{font-size:1.05rem}
 @media (max-width:560px){.wk-w{grid-template-columns:minmax(0,1fr)}}
 .lede-s{color:var(--ink-2);margin-bottom:14px}
+.tiles .tile{padding:9px 2px;box-shadow:none;border-width:1px}
+.tiles .tile[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.sound-example{margin:16px 0;padding:12px 16px;background:var(--leaf);border:1px solid var(--leaf-edge);border-radius:14px}
+.sound-example p{margin:0}
+.sound-hint{font-size:.94rem}
+.sound-hint b,.sound-word b{font:600 1.25rem/1.5 var(--f-kural);margin-right:4px}
+.sound-word{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-top:1px solid var(--leaf-edge);margin-top:8px;padding-top:9px;overflow-wrap:anywhere}
+.sound-word>span{grid-column:1}
+.sound-word .spk{grid-column:2;grid-row:1/3}
+.sound-word .small{color:var(--ink-2)}
+.scr-sstudy .mei-row .rl{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:baseline}
+.scr-sstudy .mei-row .tl{font-size:.8rem;line-height:1.5}
+@media(max-width:370px){
+  .mei-row .tiles{gap:3px;margin-inline:-3px}
+  .mei-row .tile .big{font-size:1.24rem}
+}
 .pat-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .pat-h .pat-form{font-size:1.5rem;min-width:0}
 .pat-h .ex-h{margin:0}
@@ -3129,7 +3150,16 @@ async function flushRemote(){
 
 // speech: Claude's voice where it reads Tamil, else a Tamil voice installed on the device
 let tts=null,ttsTa=false,bVoice=null,speech=null,ttsVoices=['buttery'];
-function decideSpeech(){speech=(!prefs.aiFree&&tts&&ttsTa)?'tts':bVoice?'browser':null;document.body.classList.toggle('no-speech',!speech)}
+// Device voices can arrive after the first render. Switch guidance without
+// replacing any forms or interrupting the learner's selection.
+const voiceText=(on,off)=>`<span class="spk">${esc(on)}</span><span class="no-voice">${esc(off)}</span>`;
+function updateSpeechControls(root=document){
+  for(const b of $$('.tile[data-say]:not([data-pl]),.cir[data-say]',root))b.disabled=!speech;
+}
+function decideSpeech(){
+  speech=(!prefs.aiFree&&tts&&ttsTa)?'tts':bVoice?'browser':null;
+  document.body.classList.toggle('no-speech',!speech);updateSpeechControls();
+}
 async function initSpeech(){
   decideSpeech();
   try{
@@ -3578,22 +3608,39 @@ function exFromSd(key){
   }catch(e){}
   return null;
 }
-const tileSay=(t,sub,extra)=>`<button type="button" class="tile" data-say="${esc(t)}"><span class="big" lang="ta">${esc(t)}</span><span class="tl">${esc(sub)}</span>${extra||''}</button>`;
+const tileSay=(t,sub,extra,selected)=>`<button type="button" class="tile" data-say="${esc(t)}"${selected==null?'':` data-pl="sound" aria-pressed="${selected===t}"`}><span class="big" lang="ta">${esc(t)}</span><span class="tl">${esc(sub)}</span>${extra||''}</button>`;
 const exRow=([w,g,n])=>`<div class="say-row"><span class="sw" lang="ta">${esc(w)}</span><span class="sg"><span class="tl">${esc(isoWord(w))}</span> · ${esc(g)}${exWhere(n)}</span><button type="button" class="icon spk" data-say="${esc(w)}" aria-label="Hear ${esc(w)}">${SPK}</button></div>`;
-// the study card that opens each sound lesson
-function soundStudyHTML(id){
-  if(id==='s1')return `<p class="lede-s">Tamil calls vowels ${ta('உயிர்')}, “life”. Tap each one, listen, and say it back aloud before you go on. Long vowels (${ta('நெடில்')}) are held about twice as long as short ones (${ta('குறில்')}).</p>
-    <div class="tiles uyir">${VOWELS.map((v,i)=>tileSay(v,vLab(i),`<span class="tag">${esc(VOWEL_HINT[i])}</span>`)).join('')}</div>
-    <h3 class="s-h">In the Kural</h3><div class="say-list">${V_EX.filter(Boolean).map(x=>exRow(x)).join('')}</div>
-    <p class="muted small">${ta('ஔ')} is so rare that no foot of the Kural begins with it.</p>`;
-  if(id==='s2')return `<p class="lede-s">Consonants are ${ta('மெய்')}, “body”: a consonant alone carries the dot ${ta('்')}. They come in three families. Tap each, listen, say it.</p>
-    ${MEI.map(([n,e,cs])=>`<div class="mei-row"><div class="rl"><b lang="ta">${n}</b><span class="muted">${e}</span></div><div class="tiles">${[...cs].map(c=>tileSay(c+'்',CONS_INFO[c][2])).join('')}</div></div>`).join('')}
-    <h3 class="s-h">In the Kural</h3><div class="say-list">${CONS18.map(c=>exRow(C_EX[c])).join('')}</div>`;
+function soundExample(letter){
+  const i=VOWELS.indexOf(letter),vowel=i!==-1;
+  const hint=vowel?VOWEL_HINT[i]:CONS_INFO[letter[0]][1];
+  const example=vowel?V_EX[i]:C_EX[letter[0]];
+  const title=`<p class="sound-hint"><b lang="ta">${esc(letter)}</b> ${esc(hint)}</p>`;
+  if(!example)return title+`<p class="small">No foot of the Kural begins with ${ta('ஔ')}. Say <em>au</em> slowly.</p>`;
+  const [word,gloss,n]=example;
+  return title+`<div class="sound-word">
+    <span><b lang="ta">${esc(word)}</b>${prefs.tr==='off'?'':` <span class="tr">${esc(readOf(word))}</span>`}</span>
+    <span class="small">${esc(gloss)} · Kural ${n}</span>
+    <button type="button" class="icon spk" data-say="${esc(word)}" aria-label="Hear ${esc(word)}">${SPK}</button>
+  </div>`;
+}
+// Tapping a letter always gives a visual example, even on devices without a Tamil voice.
+function soundStudyHTML(id,selected){
+  if(id==='s1'||id==='s2'){
+    const vowels=id==='s1',letter=selected||(vowels?'அ':'க்');
+    const intro=vowels?`Tamil calls vowels ${ta('உயிர்')}, “life”. Hold long vowels for twice as long as short ones.`:
+      `Tamil calls consonants ${ta('மெய்')}, “body”. A dot above a letter marks a consonant on its own.`;
+    const grid=vowels?`<div class="tiles uyir">${VOWELS.map((v,i)=>tileSay(v,vLab(i),`<span class="tag">${[0,2,4,6,9].includes(i)?'short':'long'}</span>`,letter)).join('')}</div>`:
+      MEI.map(([n,e,cs])=>`<div class="mei-row"><div class="rl"><b lang="ta">${n}</b><span class="muted">${e}</span></div><div class="tiles">${[...cs].map(c=>tileSay(c+'்',CONS_INFO[c][2],'',letter)).join('')}</div></div>`).join('');
+    return `<p class="lede-s">${intro} ${voiceText('Tap a letter to hear it and see an example.','Choose a letter, then say the example aloud.')}</p>
+      ${grid}
+      <div id="soundExample" class="sound-example" aria-live="polite" aria-atomic="true">${soundExample(letter)}</div>
+      <details><summary>All examples from the Kural</summary><div class="say-list">${(vowels?V_EX.filter(Boolean):CONS18.map(c=>C_EX[c])).map(exRow).join('')}</div></details>`;
+  }
   if(id==='s3'){const c='க',m='ம';return `<p class="lede-s">${ta('உயிர்மெய்')}, “a body with life”: a consonant takes a vowel by adding a sign. Some signs go after the letter, some below it, some before it, and some on both sides.</p>
     <div class="tiles uyir">${SIGN_LIST.map((s,i)=>tileSay(c+s,readOf(c+s),`<span class="eq" lang="ta">${c}் + ${VOWELS[i]}</span>`)).join('')}</div>
     <div class="tiles uyir" style="margin-top:8px">${SIGN_LIST.map((s,i)=>tileSay(m+s,readOf(m+s))).join('')}</div>
     <p class="muted small">The u and ū signs change shape from letter to letter (${ta('கு சு டு து மு ரு')}): learn those by sight. The chart of all 216 is on the script page, linked from the Path.</p>`}
-  if(id==='s4')return `<p class="lede-s">These are the sounds that change a word's meaning. Hear each pair more than once; where your device has several voices, each listen may use a different one.</p>
+  if(id==='s4')return `<p class="lede-s">One sound can change a word’s meaning. ${voiceText('Listen to each pair twice and repeat it aloud.','Read each pair aloud and notice where your tongue moves.')}</p>
     <div class="tricky">${TRICKY.map(t=>`<div class="trick"><h3 lang="ta">${esc(t.h)}</h3><p>${taWrap(t.t)}</p>${t.ex.map(exRow).join('')}</div>`).join('')}</div>
     <div class="trick"><h3>Where the tongue goes</h3>
       <svg viewBox="0 0 300 90" style="width:100%;max-width:420px" role="img" aria-label="Tongue positions: dental touching the teeth, retroflex curled to the palate, zh curled back without touching">
@@ -3603,6 +3650,14 @@ function soundStudyHTML(id){
         <circle cx="215" cy="38" r="5" fill="none" stroke="currentColor" stroke-width="2"/><text x="205" y="86" font-size="9">ழ no touch</text>
       </svg>
       <p class="small muted">Schematic only: த touches the teeth, ள curls back and touches the palate, ழ curls back and touches nothing.</p></div>`;
+  if(id==='s5'){
+    const K=kuralAt(1);
+    return `<p class="lede-s">Read Kural 1 one foot (${ta('சீர்')}) at a time.${voiceText(' Tap the speaker to hear each foot.','')} On the next screen, join them into two lines.</p>
+      ${K.lines.map((line,i)=>`<h3 class="s-h">Line ${i+1}</h3><div class="say-list">${line.map((c,j)=>`<div class="say-row">
+        <span class="sw" lang="ta">${esc(c)}</span>
+        <span class="sg tr">${prefs.tr==='off'?'':esc(tr(K.raw[i][j]))}</span>
+        <button type="button" class="icon spk" data-say="${esc(c)}" aria-label="Hear ${esc(c)}">${SPK}</button></div>`).join('')}</div>`).join('')}`;
+  }
   return '';
 }
 // the questions of each sound lesson; listening ones only where the device can speak Tamil
@@ -4483,7 +4538,7 @@ function showEx(){
   const S=SCREENS[e.t];if(S&&S.onShow)S.onShow(e);
   accrueStart(e);
   renderPlayer(true);
-  if(e.audio&&(e.audioOnly||prefs.auto))say(e.audio,false,e.voice?{voice:e.voice}:null);
+  if(e.audio&&canListen()&&(e.audioOnly||prefs.auto))say(e.audio,false,e.voice?{voice:e.voice}:null);
   const f=$('#player .pl-body');if(f)f.scrollTop=0;
 }
 function canCheck(e){
@@ -4645,6 +4700,7 @@ function renderPlayer(fresh=false){
   const prev=!fresh&&el.contains(document.activeElement)?document.activeElement:null;
   const y=fresh?0:$('.pl-body',el)?.scrollTop||0;
   el.innerHTML=`${topHTML()}<div class="pl-body"><div class="pl-in${e.retry?' is-retry':''}${SCREENS[e.t]?' scr scr-'+e.t:''}">${e.retry?'<p class="ex-tag redo">Once more</p>':''}${bodyHTML(e)}${SES.expl?explHTML():''}</div></div>${footHTML(e)}`;
+  updateSpeechControls(el);
   $('.pl-body',el).scrollTop=y;
   const control=matchingControl(el,prev);
   if(control&&!control.disabled){
@@ -4682,7 +4738,7 @@ const confirmHTML=()=>`<div class="pl-modal" role="alertdialog" aria-modal="true
 function tapMatch(side,pi){
   const M=SES.m,e=SES.queue[SES.i];
   if(side===0)M.sl=M.sl===pi?null:pi;else M.sr=M.sr===pi?null:pi;
-  const p=e.pairs[pi][side];if(p.say&&prefs.auto&&speech==='browser')say(p.say);
+  const p=e.pairs[pi][side];if(p.say&&prefs.auto&&canListen()&&speech==='browser')say(p.say);
   if(M.sl!=null&&M.sr!=null){
     if(M.sl===M.sr){M.done.add(M.sl);SFX.ok();M.sl=M.sr=null;M.flash=null}
     else{SFX.bad();M.missed=true;M.flash=[M.sl,M.sr];M.sl=M.sr=null;setTimeout(()=>{if(SES&&SES.m===M){M.flash=null;renderPlayer()}},500)}
@@ -4706,8 +4762,8 @@ function onPlayerClick(ev){
   if(S&&S.click&&S.click(a,b,e))return;
   if(a==='continue')return advance();
   if(SES.phase==='fb')return;
-  if(a==='opt'){SES.sel=i;SFX.tap();const o=e.opts[i];if(o.lang==='ta'&&!e.audioOnly&&prefs.auto&&speech==='browser')say(o.label);renderPlayer();return}
-  if(a==='tile'){SES.built.push(i);if(e.lang==='ta'&&prefs.auto&&speech==='browser')say(e.tiles[i]);SFX.tap();renderPlayer();return}
+  if(a==='opt'){SES.sel=i;SFX.tap();const o=e.opts[i];if(o.lang==='ta'&&!e.audioOnly&&prefs.auto&&canListen()&&speech==='browser')say(o.label);renderPlayer();return}
+  if(a==='tile'){SES.built.push(i);if(e.lang==='ta'&&prefs.auto&&canListen()&&speech==='browser')say(e.tiles[i]);SFX.tap();renderPlayer();return}
   if(a==='slot'){SES.built.splice(i,1);renderPlayer();return}
   if(a==='m')return tapMatch(+b.dataset.side,i);
   if(a==='check')return check();
@@ -5105,7 +5161,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 const waveSVG=e=>e.wave?`<svg viewBox="0 0 96 24" style="width:100%;height:36px" role="img" aria-label="Your voice waveform, ${e.dur||'?'} seconds"><polyline fill="none" stroke="currentColor" stroke-width="1" points="${e.wave.map((v,i)=>`${i*2},${22-v*20}`).join(' ')}"/></svg><p class="small muted">Your take: ${e.dur||'?'}s. A held long vowel or a double consonant's silence should be visible as length or a flat gap.</p>`:'';
 SCREENS.record={graded:true,
-  body:e=>{const hide=prefs.noGuide&&!e.revealed;return `<p class="ex-tag">Pronunciation · ${esc(e.sname||'Say it')}</p><h2 class="ex-h">Say it like the model</h2>
+  body:e=>{const hide=prefs.noGuide&&!e.revealed;return `<p class="ex-tag">Pronunciation · ${esc(e.sname||'Say it')}</p><h2 class="ex-h">${voiceText('Say it like the model','Say the word aloud')}</h2>
     <p class="note">${esc(e.cue||'')}</p>
     <div class="ex-big"><span class="ex-big-ta" lang="ta">${esc(e.target)}</span>
       <div class="ex-big-sub"><span>${hide?'Guide hidden until after you try':esc(e.gloss||'')}</span></div></div>
@@ -5117,7 +5173,7 @@ SCREENS.record={graded:true,
     ${e.own?`<audio controls src="${e.own}" aria-label="Your recording" style="width:100%"></audio>${waveSVG(e)}`:''}
     ${dict&&dictTa&&!prefs.aiFree?`<label class="fld"><span>Or let dictation check you (sends audio to Claude)</span><input id="recIn" type="text" autocomplete="off" placeholder="What dictation hears" value="${esc(e.dictText||'')}"></label><div class="ls-acts">${dictBtn('recIn')}<button type="button" class="btn small" data-pl="dcomp">Compare with the target</button></div>
       ${e.dfb?`<p class="fb ${e.dok?'good':'bad'}" aria-live="polite">${e.dfb}</p>`:''}`:''}
-    <p class="muted small">Listen to the model, record, compare the two, then rate honestly. Rating feeds spaced review for this sound.</p>`},
+    <p class="muted small">${voiceText('Listen to the model and compare it with your recording.','There’s no Tamil voice here. Use the note above and listen back to your own recording.')} Your rating helps schedule the next review.</p>`},
   foot:e=>footWrap('','',e.rated?`<span class="small">What went wrong?</span><div class="seg" role="group" aria-label="What went wrong?">${[['length','Length'],['retroflex','Retroflex'],['dental','Teeth/lips'],['puff','Puff of air']].map(([k,l])=>`<button type="button" data-pl="atag" data-k="${k}">${l}</button>`).join('')}<button type="button" data-pl="atag" data-k="">Skip</button></div>`
     :`<div class="seg" role="group" aria-label="How did it sound?">${['Not yet','Close','Said it'].map((l,i)=>`<button type="button" data-pl="rate" data-v="${i}">${l}</button>`).join('')}</div>`),
   click:(a,b,e)=>{
@@ -5135,9 +5191,9 @@ SCREENS.record={graded:true,
   }
 };
 SCREENS.shadow={graded:true,
-  body:e=>`<p class="ex-tag">Pronunciation · Shadowing</p><h2 class="ex-h">Speak over the voice</h2>
+  body:e=>`<p class="ex-tag">Pronunciation · ${voiceText('Shadowing','Repetition')}</p><h2 class="ex-h">${voiceText('Speak with the voice','Say it aloud')}</h2>
     <div class="ex-big"><span class="ex-big-ta" lang="ta">${esc(e.target)}</span><div class="ex-big-sub"><span>${esc(e.gloss||'')}</span></div></div>
-    <p class="muted">Play it slowly and speak <b>with</b> it, a beat behind — not after it. Three passes, then once on your own.</p>
+    <p class="muted">${voiceText('Play it slowly and speak along, a beat behind. Three passes, then once on your own.','Read it slowly three times, then look away and try it from memory.')}</p>
     <div class="ls-acts"><button type="button" class="btn spk" data-say="${esc(e.target)}" data-slow="1">Slowly, and shadow</button></div>
     <div class="sh-dots" role="group" aria-label="Shadowing passes">${[0,1,2].map(i=>`<button type="button" class="sh-d${i<(e.sh||0)?' on':''}" data-pl="shadowp" aria-label="Pass ${i+1}"></button>`).join('')}</div>`,
   foot:e=>footWrap('','',`<div class="seg" role="group" aria-label="Solo attempt">${['Not yet','Close','Said it'].map((l,i)=>`<button type="button" data-pl="rate" data-v="${i}">${l}</button>`).join('')}</div>`),
@@ -5174,19 +5230,28 @@ SCREENS.reflect={
   foot:()=>footWrap('','',contBtn('Carry on'))
 };
 SCREENS.listen={
-  body:e=>{const K=e.K;return `<p class="ex-tag">${ta('சிரவணம்')} · Hear it${e.gap?' again':''}</p><h2 class="ex-h">Kural ${K.n}: listen, then say it with the voice</h2>
+  body:e=>{
+    const K=e.K;
+    return `<p class="ex-tag">${ta('சிரவணம்')} · ${voiceText('Listen','Read aloud')}</p>
+    <h2 class="ex-h">Kural ${K.n} · ${voiceText('Listen, then speak along','Read each line slowly')}</h2>
     ${kShow(K)}
-    <div class="ls-acts"><button type="button" class="btn spk" data-pl="lplay">${SPK} Listen${e.heard?` <span class="tnum muted">×${e.heard}</span>`:''}</button><button type="button" class="btn spk" data-pl="lslow">Slowly</button></div>
-    ${e.brief?'':`<div class="shadow"><p><b>Shadow it.</b> Play it, then say it aloud with the voice, a beat behind. Five or six times is enough; more stops helping.</p>
-      <div class="sh-dots" role="group" aria-label="Times you have said it">${[0,1,2,3,4,5].map(i=>`<button type="button" class="sh-d${i<(e.sh||0)?' on':''}" data-pl="shadow" aria-label="I said it (${i+1})"></button>`).join('')}</div>
-      <p class="muted small">Tap a dot each time you say it.</p></div>`}
-    ${speech?'':`<p class="note">This device has no Tamil voice here, so read it aloud slowly three times, following the reading guide.</p>`}`},
+    <div class="ls-acts spk"><button type="button" class="btn" data-pl="lplay">${SPK} Listen${e.heard?` <span class="tnum muted">×${e.heard}</span>`:''}</button><button type="button" class="btn" data-pl="lslow">Slowly</button></div>
+    ${e.brief?'':`<div class="shadow"><p>${voiceText('Speak along with the voice, a beat behind. Try five or six passes.','This device has no Tamil voice. Read the couplet aloud three times, pausing at the end of each line.')}</p>
+      <div class="sh-dots" role="group" aria-label="Times you have said it">${Array.from({length:6},(_,i)=>`<button type="button" class="sh-d${i<(e.sh||0)?' on':''}${i>2?' spk':''}" data-pl="shadow" data-i="${i}" aria-pressed="${i<(e.sh||0)}" aria-label="Pass ${i+1}"></button>`).join('')}</div>
+      <p class="muted small">Mark a dot for each pass.</p></div>`}`;
+  },
   foot:e=>footWrap('','',contBtn()),
   click:(a,b,e)=>{
     if(a==='lplay'||a==='lslow'){say(kText(e.K),a==='lslow');e.heard=(e.heard||0)+1;renderPlayer();return true}
-    if(a==='shadow'){e.sh=Math.min(6,(e.sh||0)+1);SFX.tap();renderPlayer();return true}
+    if(a==='shadow'){const n=+b.dataset.i+1;e.sh=e.sh===n?n-1:n;SFX.tap();renderPlayer();return true}
   },
-  onShow:e=>{kHeard(e.K.n);addStudied(e.pearl||e.gap);if(speech&&prefs.auto){e.heard=1;setTimeout(()=>{if(SES&&SES.queue[SES.i]===e)say(kText(e.K))},250)}}
+  onShow:e=>{
+    kHeard(e.K.n);addStudied(e.pearl||e.gap);
+    if(canListen()&&prefs.auto){
+      e.heard=1;
+      setTimeout(()=>{if(SES?.queue[SES.i]===e&&!SES.confirm&&!document.hidden&&canListen())say(kText(e.K))},250);
+    }
+  }
 };
 const hasGuess=e=>Object.values(e.g||{}).some(v=>v.trim());
 SCREENS.study={
@@ -5214,7 +5279,16 @@ SCREENS.study={
   }
 };
 SCREENS.sstudy={
-  body:e=>{const L=SOUND_LESSONS.find(x=>x.id===e.id);return `<p class="ex-tag">Stage 1 · Sound · ${ta(L.ta)}</p><h2 class="ex-h">${esc(L.title)}</h2>${soundStudyHTML(e.id)}`},
+  body:e=>{const L=SOUND_LESSONS.find(x=>x.id===e.id);return `<p class="ex-tag">Stage 1 · Sound · ${ta(L.ta)}</p><h2 class="ex-h">${esc(L.title)}</h2>${soundStudyHTML(e.id,e.letter)}`},
+  click:(a,b,e)=>{
+    if(a!=='sound')return;
+    e.letter=b.dataset.say;
+    for(const tile of $$('#player [data-pl="sound"]'))tile.setAttribute('aria-pressed',String(b===tile));
+    const example=$('#soundExample');
+    example.innerHTML=soundExample(e.letter);
+    example.scrollIntoView({block:'nearest'});
+    return true;
+  },
   foot:()=>footWrap('','',contBtn()),
   onShow:e=>addStudied(e.pearl||e.gap)
 };
@@ -5927,7 +6001,7 @@ function render(top){
   const tab=TAB_OF[view]||view;
   $$('[data-tab]').forEach(a=>{a.dataset.tab===tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   ({sit:renderSit,path:renderPath,kural:renderKural,words:renderWords,record:renderRecord,method:renderMethod,letters:renderLetters,chapter:()=>renderChapter(curCh),kread:()=>renderKuralPage(curK),lesson:()=>renderLesson(cur)})[view]();
-  refreshTop();scheduleSitRefresh();
+  refreshTop();scheduleSitRefresh();updateSpeechControls(app);
   document.title=($('h1',app)?.textContent||tab)+' · Kural Vazhi';
   if(top){
     const target=scrollId&&document.getElementById(scrollId);scrollId=null;
@@ -6005,7 +6079,7 @@ document.addEventListener('click',e=>{
   if(t.closest('#splitBtn')){prefs.split=!prefs.split;savePrefs();$('#split').hidden=!prefs.split;$('#splitBtn').setAttribute('aria-pressed',String(prefs.split));return}
   const trb=t.closest('[data-tr]');if(trb){prefs.tr=trb.dataset.tr;savePrefs();rerender();return}
   const pl=t.closest('[data-pal]');if(pl){libPal=+pl.dataset.pal;prefs.libPal=libPal;savePrefs();rerender();$(`[data-pal="${libPal}"]`).focus({preventScroll:true});return}
-  const cons=t.closest('[data-cons]');if(cons){selCons=cons.dataset.cons;$$('[data-cons]').forEach(b=>b.setAttribute('aria-pressed',String(b===cons)));$('#uyirmei').innerHTML=uyirmeiTiles(selCons);return}
+  const cons=t.closest('[data-cons]');if(cons){selCons=cons.dataset.cons;$$('[data-cons]').forEach(b=>b.setAttribute('aria-pressed',String(b===cons)));$('#uyirmei').innerHTML=uyirmeiTiles(selCons);updateSpeechControls($('#uyirmei'));return}
   const wd=t.closest('[data-wdel]');if(wd){wdRemove(wd.dataset.wdel);rerender();return}
   const au=t.closest('[data-audit]');if(au)return startAudit();
   if(t.closest('[data-lift]')){liftHold();toast('The pause is lifted.');rerender();return}

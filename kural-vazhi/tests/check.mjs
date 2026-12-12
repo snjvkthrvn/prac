@@ -65,7 +65,16 @@ for (const k of ['split', 'noListenUntil', 'libPal', 'welcomed', 'v3seen', 'them
   ok(`prefs.${k} declared`, run(`'${k}' in prefs`));
 
 // pronunciation lab: queue shape and spaced sound review
-run(`try{canListen=()=>false}catch(e){}`);
+ok('every sound lesson has a study page',run('SOUND_LESSONS.every(l=>soundStudyHTML(l.id).length>0)'));
+ok('the first kural is taught foot by foot',run('kuralAt(1).cirs.every(c=>soundStudyHTML("s5").includes(c))'));
+ok('each example occurs in its cited kural',run(`[...V_EX.filter(Boolean),...Object.values(C_EX),...TRICKY.flatMap(t=>t.ex)].every(([w,g,n])=>kText(kuralAt(n)).includes(w))`));
+ok('all thirty letters have a sound cue',run(`[...VOWELS,...CONS18.map(c=>c+'்')].every(c=>soundExample(c).includes(c))`));
+ok('no audio-only exercise without a Tamil voice',run('SOUND_LESSONS.every(l=>!soundExercises(l.id).some(e=>e.audioOnly))'));
+run('speech="browser"');
+ok('listening questions with a voice',run('soundExercises("s1").some(e=>e.audioOnly)'));
+run('prefs.noListenUntil=Date.now()+60000');
+ok('temporary quiet mode also applies to the lab',run('!pronQueue().some(e=>e.audioOnly)'));
+run('prefs.noListenUntil=0;speech=null');
 {
   const q = run(`pronQueue()`);
   ok('lab queue has beats screens', q.some(e => e.t === 'beats'));

@@ -313,7 +313,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 const waveSVG=e=>e.wave?`<svg viewBox="0 0 96 24" style="width:100%;height:36px" role="img" aria-label="Your voice waveform, ${e.dur||'?'} seconds"><polyline fill="none" stroke="currentColor" stroke-width="1" points="${e.wave.map((v,i)=>`${i*2},${22-v*20}`).join(' ')}"/></svg><p class="small muted">Your take: ${e.dur||'?'}s. A held long vowel or a double consonant's silence should be visible as length or a flat gap.</p>`:'';
 SCREENS.record={graded:true,
-  body:e=>{const hide=prefs.noGuide&&!e.revealed;return `<p class="ex-tag">Pronunciation · ${esc(e.sname||'Say it')}</p><h2 class="ex-h">Say it like the model</h2>
+  body:e=>{const hide=prefs.noGuide&&!e.revealed;return `<p class="ex-tag">Pronunciation · ${esc(e.sname||'Say it')}</p><h2 class="ex-h">${voiceText('Say it like the model','Say the word aloud')}</h2>
     <p class="note">${esc(e.cue||'')}</p>
     <div class="ex-big"><span class="ex-big-ta" lang="ta">${esc(e.target)}</span>
       <div class="ex-big-sub"><span>${hide?'Guide hidden until after you try':esc(e.gloss||'')}</span></div></div>
@@ -325,7 +325,7 @@ SCREENS.record={graded:true,
     ${e.own?`<audio controls src="${e.own}" aria-label="Your recording" style="width:100%"></audio>${waveSVG(e)}`:''}
     ${dict&&dictTa&&!prefs.aiFree?`<label class="fld"><span>Or let dictation check you (sends audio to Claude)</span><input id="recIn" type="text" autocomplete="off" placeholder="What dictation hears" value="${esc(e.dictText||'')}"></label><div class="ls-acts">${dictBtn('recIn')}<button type="button" class="btn small" data-pl="dcomp">Compare with the target</button></div>
       ${e.dfb?`<p class="fb ${e.dok?'good':'bad'}" aria-live="polite">${e.dfb}</p>`:''}`:''}
-    <p class="muted small">Listen to the model, record, compare the two, then rate honestly. Rating feeds spaced review for this sound.</p>`},
+    <p class="muted small">${voiceText('Listen to the model and compare it with your recording.','There’s no Tamil voice here. Use the note above and listen back to your own recording.')} Your rating helps schedule the next review.</p>`},
   foot:e=>footWrap('','',e.rated?`<span class="small">What went wrong?</span><div class="seg" role="group" aria-label="What went wrong?">${[['length','Length'],['retroflex','Retroflex'],['dental','Teeth/lips'],['puff','Puff of air']].map(([k,l])=>`<button type="button" data-pl="atag" data-k="${k}">${l}</button>`).join('')}<button type="button" data-pl="atag" data-k="">Skip</button></div>`
     :`<div class="seg" role="group" aria-label="How did it sound?">${['Not yet','Close','Said it'].map((l,i)=>`<button type="button" data-pl="rate" data-v="${i}">${l}</button>`).join('')}</div>`),
   click:(a,b,e)=>{
@@ -343,9 +343,9 @@ SCREENS.record={graded:true,
   }
 };
 SCREENS.shadow={graded:true,
-  body:e=>`<p class="ex-tag">Pronunciation · Shadowing</p><h2 class="ex-h">Speak over the voice</h2>
+  body:e=>`<p class="ex-tag">Pronunciation · ${voiceText('Shadowing','Repetition')}</p><h2 class="ex-h">${voiceText('Speak with the voice','Say it aloud')}</h2>
     <div class="ex-big"><span class="ex-big-ta" lang="ta">${esc(e.target)}</span><div class="ex-big-sub"><span>${esc(e.gloss||'')}</span></div></div>
-    <p class="muted">Play it slowly and speak <b>with</b> it, a beat behind — not after it. Three passes, then once on your own.</p>
+    <p class="muted">${voiceText('Play it slowly and speak along, a beat behind. Three passes, then once on your own.','Read it slowly three times, then look away and try it from memory.')}</p>
     <div class="ls-acts"><button type="button" class="btn spk" data-say="${esc(e.target)}" data-slow="1">Slowly, and shadow</button></div>
     <div class="sh-dots" role="group" aria-label="Shadowing passes">${[0,1,2].map(i=>`<button type="button" class="sh-d${i<(e.sh||0)?' on':''}" data-pl="shadowp" aria-label="Pass ${i+1}"></button>`).join('')}</div>`,
   foot:e=>footWrap('','',`<div class="seg" role="group" aria-label="Solo attempt">${['Not yet','Close','Said it'].map((l,i)=>`<button type="button" data-pl="rate" data-v="${i}">${l}</button>`).join('')}</div>`),
@@ -382,19 +382,28 @@ SCREENS.reflect={
   foot:()=>footWrap('','',contBtn('Carry on'))
 };
 SCREENS.listen={
-  body:e=>{const K=e.K;return `<p class="ex-tag">${ta('சிரவணம்')} · Hear it${e.gap?' again':''}</p><h2 class="ex-h">Kural ${K.n}: listen, then say it with the voice</h2>
+  body:e=>{
+    const K=e.K;
+    return `<p class="ex-tag">${ta('சிரவணம்')} · ${voiceText('Listen','Read aloud')}</p>
+    <h2 class="ex-h">Kural ${K.n} · ${voiceText('Listen, then speak along','Read each line slowly')}</h2>
     ${kShow(K)}
-    <div class="ls-acts"><button type="button" class="btn spk" data-pl="lplay">${SPK} Listen${e.heard?` <span class="tnum muted">×${e.heard}</span>`:''}</button><button type="button" class="btn spk" data-pl="lslow">Slowly</button></div>
-    ${e.brief?'':`<div class="shadow"><p><b>Shadow it.</b> Play it, then say it aloud with the voice, a beat behind. Five or six times is enough; more stops helping.</p>
-      <div class="sh-dots" role="group" aria-label="Times you have said it">${[0,1,2,3,4,5].map(i=>`<button type="button" class="sh-d${i<(e.sh||0)?' on':''}" data-pl="shadow" aria-label="I said it (${i+1})"></button>`).join('')}</div>
-      <p class="muted small">Tap a dot each time you say it.</p></div>`}
-    ${speech?'':`<p class="note">This device has no Tamil voice here, so read it aloud slowly three times, following the reading guide.</p>`}`},
+    <div class="ls-acts spk"><button type="button" class="btn" data-pl="lplay">${SPK} Listen${e.heard?` <span class="tnum muted">×${e.heard}</span>`:''}</button><button type="button" class="btn" data-pl="lslow">Slowly</button></div>
+    ${e.brief?'':`<div class="shadow"><p>${voiceText('Speak along with the voice, a beat behind. Try five or six passes.','This device has no Tamil voice. Read the couplet aloud three times, pausing at the end of each line.')}</p>
+      <div class="sh-dots" role="group" aria-label="Times you have said it">${Array.from({length:6},(_,i)=>`<button type="button" class="sh-d${i<(e.sh||0)?' on':''}${i>2?' spk':''}" data-pl="shadow" data-i="${i}" aria-pressed="${i<(e.sh||0)}" aria-label="Pass ${i+1}"></button>`).join('')}</div>
+      <p class="muted small">Mark a dot for each pass.</p></div>`}`;
+  },
   foot:e=>footWrap('','',contBtn()),
   click:(a,b,e)=>{
     if(a==='lplay'||a==='lslow'){say(kText(e.K),a==='lslow');e.heard=(e.heard||0)+1;renderPlayer();return true}
-    if(a==='shadow'){e.sh=Math.min(6,(e.sh||0)+1);SFX.tap();renderPlayer();return true}
+    if(a==='shadow'){const n=+b.dataset.i+1;e.sh=e.sh===n?n-1:n;SFX.tap();renderPlayer();return true}
   },
-  onShow:e=>{kHeard(e.K.n);addStudied(e.pearl||e.gap);if(speech&&prefs.auto){e.heard=1;setTimeout(()=>{if(SES&&SES.queue[SES.i]===e)say(kText(e.K))},250)}}
+  onShow:e=>{
+    kHeard(e.K.n);addStudied(e.pearl||e.gap);
+    if(canListen()&&prefs.auto){
+      e.heard=1;
+      setTimeout(()=>{if(SES?.queue[SES.i]===e&&!SES.confirm&&!document.hidden&&canListen())say(kText(e.K))},250);
+    }
+  }
 };
 const hasGuess=e=>Object.values(e.g||{}).some(v=>v.trim());
 SCREENS.study={
@@ -422,7 +431,16 @@ SCREENS.study={
   }
 };
 SCREENS.sstudy={
-  body:e=>{const L=SOUND_LESSONS.find(x=>x.id===e.id);return `<p class="ex-tag">Stage 1 · Sound · ${ta(L.ta)}</p><h2 class="ex-h">${esc(L.title)}</h2>${soundStudyHTML(e.id)}`},
+  body:e=>{const L=SOUND_LESSONS.find(x=>x.id===e.id);return `<p class="ex-tag">Stage 1 · Sound · ${ta(L.ta)}</p><h2 class="ex-h">${esc(L.title)}</h2>${soundStudyHTML(e.id,e.letter)}`},
+  click:(a,b,e)=>{
+    if(a!=='sound')return;
+    e.letter=b.dataset.say;
+    for(const tile of $$('#player [data-pl="sound"]'))tile.setAttribute('aria-pressed',String(b===tile));
+    const example=$('#soundExample');
+    example.innerHTML=soundExample(e.letter);
+    example.scrollIntoView({block:'nearest'});
+    return true;
+  },
   foot:()=>footWrap('','',contBtn()),
   onShow:e=>addStudied(e.pearl||e.gap)
 };

@@ -44,6 +44,9 @@ await withBrowser(async ({ js, go, wait, click, input, size, send }) => {
 
   await click('[data-study]');
   await check('quick study opens the vowel lesson', '!!document.querySelector(".scr-sstudy") && SES.kind==="study"');
+  await click('[data-pl=sound][data-say="ஆ"]');
+  await check('a vowel shows the example and its source', `document.querySelector('#soundExample').textContent.includes('ஆக்கம்')
+    && document.querySelector('#soundExample').textContent.includes('Kural 31')`);
   await pl('continue');
   await js('document.querySelector("[data-pl=opt]").focus()');
   await key('Enter', 13);
@@ -119,6 +122,25 @@ await withBrowser(async ({ js, go, wait, click, input, size, send }) => {
   await go('#sit');
   await check('return to the last couplet', '!!document.querySelector(\'.reading-link[href="#kural-391"]\')');
   await go('#path');
+  await size(320, 640);
+  await click('[data-study*="s2"]');
+  await click('[data-pl=sound][data-say="ழ்"]');
+  await check('consonant selection brings its example into view',
+    `document.querySelector('#soundExample').getBoundingClientRect().bottom<=document.querySelector('.pl-foot').getBoundingClientRect().top+1
+    && document.querySelector('#soundExample').textContent.includes('மழலைச்சொல்')`);
+  await exit();
+  await js('bVoice=null;tts=null;decideSpeech()');
+  await click('[data-study*="s5"]');
+  await check('the first couplet has all seven feet', 'document.querySelectorAll(".scr-sstudy .say-row").length===7');
+  await pl('continue');
+  await check('without audio the learner is invited to read aloud',
+    'document.querySelector(".scr-listen").innerText.includes("Read each line slowly") && !document.querySelector("[data-pl=lplay]").offsetHeight');
+  await js("bVoice={lang:'ta-IN'};decideSpeech()");
+  await check('late device voice makes playback available without replacing the page',
+    'document.querySelector(".scr-listen").innerText.includes("Listen, then speak along") && document.querySelector("[data-pl=lplay]").offsetHeight>0');
+  await js('bVoice=null;decideSpeech()');
+  await exit();
+  await size(390, 844);
   for (const n of [66, 788]) {
     await click('[data-study*="k' + n + '"]');
     await pl('continue');

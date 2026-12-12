@@ -23,7 +23,7 @@ async function until(condition, label) {
 
 export async function withBrowser(test) {
   const profile = mkdtempSync(join(tmpdir(), 'kv-smoke-'));
-  const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run',
+  const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--mute-audio',
     '--disable-background-networking', '--disable-extensions', '--remote-debugging-port=0',
     '--user-data-dir=' + profile, '--use-fake-ui-for-media-stream',
     '--use-fake-device-for-media-stream', 'about:blank'],

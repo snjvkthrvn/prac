@@ -179,7 +179,16 @@ async function flushRemote(){
 
 // speech: Claude's voice where it reads Tamil, else a Tamil voice installed on the device
 let tts=null,ttsTa=false,bVoice=null,speech=null,ttsVoices=['buttery'];
-function decideSpeech(){speech=(!prefs.aiFree&&tts&&ttsTa)?'tts':bVoice?'browser':null;document.body.classList.toggle('no-speech',!speech)}
+// Device voices can arrive after the first render. Switch guidance without
+// replacing any forms or interrupting the learner's selection.
+const voiceText=(on,off)=>`<span class="spk">${esc(on)}</span><span class="no-voice">${esc(off)}</span>`;
+function updateSpeechControls(root=document){
+  for(const b of $$('.tile[data-say]:not([data-pl]),.cir[data-say]',root))b.disabled=!speech;
+}
+function decideSpeech(){
+  speech=(!prefs.aiFree&&tts&&ttsTa)?'tts':bVoice?'browser':null;
+  document.body.classList.toggle('no-speech',!speech);updateSpeechControls();
+}
 async function initSpeech(){
   decideSpeech();
   try{

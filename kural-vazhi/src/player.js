@@ -119,7 +119,7 @@ function showEx(){
   const S=SCREENS[e.t];if(S&&S.onShow)S.onShow(e);
   accrueStart(e);
   renderPlayer(true);
-  if(e.audio&&(e.audioOnly||prefs.auto))say(e.audio,false,e.voice?{voice:e.voice}:null);
+  if(e.audio&&canListen()&&(e.audioOnly||prefs.auto))say(e.audio,false,e.voice?{voice:e.voice}:null);
   const f=$('#player .pl-body');if(f)f.scrollTop=0;
 }
 function canCheck(e){
@@ -281,6 +281,7 @@ function renderPlayer(fresh=false){
   const prev=!fresh&&el.contains(document.activeElement)?document.activeElement:null;
   const y=fresh?0:$('.pl-body',el)?.scrollTop||0;
   el.innerHTML=`${topHTML()}<div class="pl-body"><div class="pl-in${e.retry?' is-retry':''}${SCREENS[e.t]?' scr scr-'+e.t:''}">${e.retry?'<p class="ex-tag redo">Once more</p>':''}${bodyHTML(e)}${SES.expl?explHTML():''}</div></div>${footHTML(e)}`;
+  updateSpeechControls(el);
   $('.pl-body',el).scrollTop=y;
   const control=matchingControl(el,prev);
   if(control&&!control.disabled){
@@ -318,7 +319,7 @@ const confirmHTML=()=>`<div class="pl-modal" role="alertdialog" aria-modal="true
 function tapMatch(side,pi){
   const M=SES.m,e=SES.queue[SES.i];
   if(side===0)M.sl=M.sl===pi?null:pi;else M.sr=M.sr===pi?null:pi;
-  const p=e.pairs[pi][side];if(p.say&&prefs.auto&&speech==='browser')say(p.say);
+  const p=e.pairs[pi][side];if(p.say&&prefs.auto&&canListen()&&speech==='browser')say(p.say);
   if(M.sl!=null&&M.sr!=null){
     if(M.sl===M.sr){M.done.add(M.sl);SFX.ok();M.sl=M.sr=null;M.flash=null}
     else{SFX.bad();M.missed=true;M.flash=[M.sl,M.sr];M.sl=M.sr=null;setTimeout(()=>{if(SES&&SES.m===M){M.flash=null;renderPlayer()}},500)}
@@ -342,8 +343,8 @@ function onPlayerClick(ev){
   if(S&&S.click&&S.click(a,b,e))return;
   if(a==='continue')return advance();
   if(SES.phase==='fb')return;
-  if(a==='opt'){SES.sel=i;SFX.tap();const o=e.opts[i];if(o.lang==='ta'&&!e.audioOnly&&prefs.auto&&speech==='browser')say(o.label);renderPlayer();return}
-  if(a==='tile'){SES.built.push(i);if(e.lang==='ta'&&prefs.auto&&speech==='browser')say(e.tiles[i]);SFX.tap();renderPlayer();return}
+  if(a==='opt'){SES.sel=i;SFX.tap();const o=e.opts[i];if(o.lang==='ta'&&!e.audioOnly&&prefs.auto&&canListen()&&speech==='browser')say(o.label);renderPlayer();return}
+  if(a==='tile'){SES.built.push(i);if(e.lang==='ta'&&prefs.auto&&canListen()&&speech==='browser')say(e.tiles[i]);SFX.tap();renderPlayer();return}
   if(a==='slot'){SES.built.splice(i,1);renderPlayer();return}
   if(a==='m')return tapMatch(+b.dataset.side,i);
   if(a==='check')return check();

@@ -87,6 +87,10 @@ main{padding-block:28px 56px}
 .icon{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--accent);cursor:pointer;flex:none}
 .icon:hover{border-color:var(--accent)}
 body.no-speech .spk{display:none!important}
+body:not(.no-speech) .no-voice{display:none}
+button.cir[data-say]:disabled,button.tile[data-say]:disabled{cursor:text;user-select:text;box-shadow:none}
+button.cir[data-say]:disabled:hover{background:none}
+button.tile[data-say]:disabled:hover{border-color:var(--line)}
 .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
 .seg button{border:0;background:transparent;padding:9px 12px;font-size:.88rem;font-weight:600;color:var(--ink-2);cursor:pointer}

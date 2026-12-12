@@ -383,7 +383,7 @@ function render(top){
   const tab=TAB_OF[view]||view;
   $$('[data-tab]').forEach(a=>{a.dataset.tab===tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   ({sit:renderSit,path:renderPath,kural:renderKural,words:renderWords,record:renderRecord,method:renderMethod,letters:renderLetters,chapter:()=>renderChapter(curCh),kread:()=>renderKuralPage(curK),lesson:()=>renderLesson(cur)})[view]();
-  refreshTop();scheduleSitRefresh();
+  refreshTop();scheduleSitRefresh();updateSpeechControls(app);
   document.title=($('h1',app)?.textContent||tab)+' · Kural Vazhi';
   if(top){
     const target=scrollId&&document.getElementById(scrollId);scrollId=null;
@@ -461,7 +461,7 @@ document.addEventListener('click',e=>{
   if(t.closest('#splitBtn')){prefs.split=!prefs.split;savePrefs();$('#split').hidden=!prefs.split;$('#splitBtn').setAttribute('aria-pressed',String(prefs.split));return}
   const trb=t.closest('[data-tr]');if(trb){prefs.tr=trb.dataset.tr;savePrefs();rerender();return}
   const pl=t.closest('[data-pal]');if(pl){libPal=+pl.dataset.pal;prefs.libPal=libPal;savePrefs();rerender();$(`[data-pal="${libPal}"]`).focus({preventScroll:true});return}
-  const cons=t.closest('[data-cons]');if(cons){selCons=cons.dataset.cons;$$('[data-cons]').forEach(b=>b.setAttribute('aria-pressed',String(b===cons)));$('#uyirmei').innerHTML=uyirmeiTiles(selCons);return}
+  const cons=t.closest('[data-cons]');if(cons){selCons=cons.dataset.cons;$$('[data-cons]').forEach(b=>b.setAttribute('aria-pressed',String(b===cons)));$('#uyirmei').innerHTML=uyirmeiTiles(selCons);updateSpeechControls($('#uyirmei'));return}
   const wd=t.closest('[data-wdel]');if(wd){wdRemove(wd.dataset.wdel);rerender();return}
   const au=t.closest('[data-audit]');if(au)return startAudit();
   if(t.closest('[data-lift]')){liftHold();toast('The pause is lifted.');rerender();return}
