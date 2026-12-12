@@ -9,6 +9,11 @@ await withBrowser(async ({ js, go, wait, click, input, size, send }) => {
   };
   const pl = action => click('#player [data-pl="' + action + '"]');
   const exit = async () => { await pl('quit'); await pl('leave'); };
+  const key = async (key, windowsVirtualKeyCode) => {
+    const event = { key, code: key, windowsVirtualKeyCode };
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', ...event, text: key === 'Enter' ? '\r' : '' });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
+  };
 
   await go('#sit');
   await check('first visit shows a lesson without a blocking dialog',
@@ -21,15 +26,30 @@ await withBrowser(async ({ js, go, wait, click, input, size, send }) => {
         (document.querySelector('.bnav').getBoundingClientRect().top || innerHeight)`);
   }
   await click('[data-len=short]');
+  await js('document.querySelector("[data-sit]").focus()');
   await click('[data-sit]');
   await check('chosen sitting opens with the correct plan', 'SES.plan === displayedPlan && SES.plan.lens.focus === 15');
+  await check('focus moves into the lesson', 'document.activeElement.matches("#player h2") && app.inert');
   await pl('continue');
+  await click('.checks input');
+  await key('Escape', 27);
+  await key('Tab', 9);
+  await check('tab stays in the exit dialog', 'document.activeElement.dataset.pl==="leave"');
+  await key('Tab', 9);
+  await key('Enter', 13);
+  await check('keep going preserves the form', '!SES.confirm && document.querySelector(".checks input").checked');
   await exit();
+  await check('focus returns to the launching control', 'document.activeElement.matches("[data-sit]") && !app.inert');
   await check('leaving setup does not create a sitting', 'logOn(dayKey()).n===0 && !firstSitDay()');
 
   await click('[data-study]');
   await check('quick study opens the vowel lesson', '!!document.querySelector(".scr-sstudy") && SES.kind==="study"');
   await pl('continue');
+  await js('document.querySelector("[data-pl=opt]").focus()');
+  await key('Enter', 13);
+  await check('Enter selects the focused choice', 'SES.sel===0 && document.activeElement.ariaChecked==="true"');
+  await key('ArrowDown', 40);
+  await check('arrow keys move focus and select', 'SES.sel===1 && document.activeElement.dataset.i==="1"');
   // Complete a randomized lesson through the real controls.
   for (let i = 0; i < 20 && await js('SES.queue[SES.i].t==="pick"'); i++) {
     const answer = await js('SES.queue[SES.i].ans');
@@ -112,15 +132,31 @@ await withBrowser(async ({ js, go, wait, click, input, size, send }) => {
   await go('#sit');
   await click('[data-act=lab]');
   await check('pronunciation lab opens in dark mode', 'SES.kind==="lab" && !document.querySelector("#player").hidden');
-  await check('MediaRecorder available with a fake device', 'typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices');
-  await js(`(async () => {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const rec = new MediaRecorder(stream);
-    const done = new Promise(resolve => rec.ondataavailable = e => resolve(e.data.size));
-    rec.start(); await new Promise(resolve => setTimeout(resolve, 300)); rec.stop();
-    stream.getTracks().forEach(t => t.stop());
-    if (!await done) throw new Error('Fake microphone returned no bytes');
-  })()`);
   await exit();
+  // Exercise the actual recording screen using Chrome's simulated device.
+  const lab = () => js(`startRun({kind:'lab',queue:[pronQueue().find(e=>e.t==='record'),{t:'summary'}]})`);
+  await size(320, 640);
+  await lab();
+  await pl('rec');
+  await wait('recState?.rec?.state==="recording"');
+  await js('window.track=recState.stream.getAudioTracks()[0]; new Promise(r=>setTimeout(r,400))');
+  await pl('rec');
+  await wait('document.querySelector("#player audio")?.readyState>0');
+  await check('stopping the take releases the microphone and prepares a waveform',
+    'track.readyState==="ended" && !recState && SES.queue[SES.i].wave?.length===48');
+  await pl('rate');
+  await check('pronunciation feedback fits the screen',
+    'document.querySelector(".pl-foot").scrollWidth<=innerWidth && !!document.querySelector("[data-pl=atag]")');
+  await pl('atag');
+  await check('leaving the word clears the recording', '!SES.queue[0].own && !document.querySelector("#player audio")');
+  await pl('close');
+  await lab();
+  await js(`navigator.mediaDevices.getUserMedia=()=>new Promise(resolve=>{
+    window.grant=()=>resolve({getTracks:()=>[{stop(){window.released=true}}]});
+  });true`);
+  await pl('rec');
+  await exit();
+  await js('window.grant()');
+  await check('a late microphone grant is released after exit', 'window.released && !recState && !SES');
 });
 console.log('SMOKE PASS');

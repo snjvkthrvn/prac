@@ -219,6 +219,7 @@ function startBreath(e){
   const step=()=>{
     if(!SES||SES.queue[SES.i]!==e){clearInterval(brT);return}
     const el=(Date.now()-t0)/1000;
+    if(SES.confirm)return;
     if(el>=total){clearInterval(brT);e.done=true;SFX.bell();advance();return}
     const inC=el%cyc;let acc=0,ph=0;while(ph<P.seq.length-1&&inC>=acc+P.seq[ph][1]){acc+=P.seq[ph][1];ph++}
     const [lab,len,big]=P.seq[ph],left=Math.ceil(acc+len-inC),dot=$('#brDot');
@@ -244,28 +245,72 @@ SCREENS.beats={graded:true,
     if(a==='bcheck'){e.checked=true;const ok=e.taps===e.beats;ok?SFX.ok():SFX.bad();record(e,ok);renderPlayer();return true}}
 };
 let recState=null;
-async function toggleRecord(e){
-  if(recState){recState.rec.stop();return}
-  if(!navigator.mediaDevices||!window.MediaRecorder){toast('Recording is not available here. Say it aloud, then rate yourself.');return}
-  try{
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    const rec=new MediaRecorder(stream),chunks=[];
-    rec.ondataavailable=ev=>{if(ev.data.size)chunks.push(ev.data)};
-    rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());recState=null;
-      if(e.own)URL.revokeObjectURL(e.own);
-      const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});
-      e.own=URL.createObjectURL(blob);
-      try{const ctx=new (window.AudioContext||window.webkitAudioContext)();
-        const buf=await ctx.decodeAudioData(await blob.arrayBuffer());
-        e.dur=Math.round(buf.duration*100)/100;
-        const ch=buf.getChannelData(0),bins=48,wave=[];
-        for(let i=0;i<bins;i++){let m=0;const s=Math.floor(i*ch.length/bins),en=Math.floor((i+1)*ch.length/bins);for(let j=s;j<en;j+=Math.max(1,Math.floor((en-s)/50)))m=Math.max(m,Math.abs(ch[j]));wave.push(Math.round(m*100)/100)}
-        e.wave=wave;ctx.close();
-      }catch(err){e.dur=null;e.wave=null}
-      renderPlayer()};
-    recState={rec};rec.start();renderPlayer();
-  }catch(err){toast('Microphone was not allowed. Say it aloud, then rate yourself.')}
+function releaseMic(take){
+  clearTimeout(take.timeout);
+  take.stream?.getTracks().forEach(track=>track.stop());
 }
+function stopRecording(discard=false){
+  const take=recState;if(!take)return;
+  // Invalidate an outstanding permission request too. getUserMedia itself
+  // cannot be cancelled, so the continuation will release any late stream.
+  if(discard||!take.rec)recState=null;
+  try{if(take.rec?.state==='recording')take.rec.stop()}
+  finally{releaseMic(take)}
+}
+async function measureTake(blob){
+  let ctx;
+  try{
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const buf=await ctx.decodeAudioData(await blob.arrayBuffer());
+    const ch=buf.getChannelData(0),bins=48,wave=[];
+    for(let i=0;i<bins;i++){
+      let m=0;const s=Math.floor(i*ch.length/bins),en=Math.floor((i+1)*ch.length/bins);
+      for(let j=s;j<en;j+=Math.max(1,Math.floor((en-s)/50)))m=Math.max(m,Math.abs(ch[j]));
+      wave.push(Math.round(m*100)/100);
+    }
+    return {wave,dur:Math.round(buf.duration*100)/100};
+  }catch{return {wave:null,dur:null}}
+  finally{if(ctx)ctx.close().catch(()=>{})}
+}
+async function toggleRecord(e){
+  if(recState){stopRecording();renderPlayer();return}
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Recording is unavailable. Say it aloud, then rate yourself.');return}
+  const take=recState={screen:e};
+  const active=()=>recState===take&&SES?.queue[SES.i]===e;
+  renderPlayer();
+  try{
+    const stream=take.stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    if(!active()){releaseMic(take);return}
+    if(document.hidden||SES.confirm){stopRecording(true);renderPlayer();return}
+    const rec=take.rec=new MediaRecorder(stream),chunks=[];
+    rec.ondataavailable=ev=>{if(ev.data.size)chunks.push(ev.data)};
+    rec.onerror=()=>{
+      releaseMic(take);
+      if(active()){recState=null;toast('Recording stopped. Please try again.');renderPlayer()}
+    };
+    rec.onstop=async()=>{
+      releaseMic(take);
+      if(!active())return;
+      if(!chunks.length){recState=null;toast('No audio captured. Try again.');renderPlayer();return}
+      const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});
+      const analysis=await measureTake(blob);
+      if(!active())return;
+      recState=null;
+      if(e.own)URL.revokeObjectURL(e.own);
+      Object.assign(e,analysis,{own:URL.createObjectURL(blob)});
+      renderPlayer();
+    };
+    rec.start();
+    take.timeout=setTimeout(()=>{if(active())stopRecording()},30000);
+    renderPlayer();
+  }catch{
+    releaseMic(take);
+    if(active()){recState=null;toast('Microphone unavailable. Say it aloud, then rate yourself.');renderPlayer()}
+  }
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&recState){stopRecording();renderPlayer()}
+});
 const waveSVG=e=>e.wave?`<svg viewBox="0 0 96 24" style="width:100%;height:36px" role="img" aria-label="Your voice waveform, ${e.dur||'?'} seconds"><polyline fill="none" stroke="currentColor" stroke-width="1" points="${e.wave.map((v,i)=>`${i*2},${22-v*20}`).join(' ')}"/></svg><p class="small muted">Your take: ${e.dur||'?'}s. A held long vowel or a double consonant's silence should be visible as length or a flat gap.</p>`:'';
 SCREENS.record={graded:true,
   body:e=>{const hide=prefs.noGuide&&!e.revealed;return `<p class="ex-tag">Pronunciation · ${esc(e.sname||'Say it')}</p><h2 class="ex-h">Say it like the model</h2>
@@ -275,9 +320,10 @@ SCREENS.record={graded:true,
     ${hide?`<div class="center"><button type="button" class="btn small" data-pl="reveal">Reveal guide</button></div>`:''}
     <div class="ls-acts"><button type="button" class="btn spk" data-say="${esc(e.target)}">${SPK} Model</button>
       <button type="button" class="btn spk" data-say="${esc(e.target)}" data-slow="1">Slowly</button>
-      <button type="button" class="btn ${recState?'primary':''}" data-pl="rec">${recState?'Stop recording':'Record yourself'}</button></div>
-    ${e.own?`<p class="small muted">Your voice (kept on this device only):</p><audio controls src="${e.own}" style="width:100%"></audio>${waveSVG(e)}`:''}
-    ${dict&&dictTa&&!prefs.aiFree?`<label class="fld"><span>Or let dictation check you (sends audio to Claude)</span><input id="recIn" type="text" autocomplete="off" placeholder="What dictation hears"></label><div class="ls-acts">${dictBtn('recIn')}<button type="button" class="btn small" data-pl="dcomp">Compare with the target</button></div>
+      <button type="button" class="btn ${recState?'primary':''}" data-pl="rec"${recState?.rec?.state==='inactive'?' disabled':''}>${!recState?'Record yourself':!recState.rec?'Cancel microphone request':recState.rec.state==='inactive'?'Preparing audio…':'Stop recording'}</button></div>
+    <p class="muted small">Record up to 30 seconds. Your take stays on this device and clears when you leave this word.</p>
+    ${e.own?`<audio controls src="${e.own}" aria-label="Your recording" style="width:100%"></audio>${waveSVG(e)}`:''}
+    ${dict&&dictTa&&!prefs.aiFree?`<label class="fld"><span>Or let dictation check you (sends audio to Claude)</span><input id="recIn" type="text" autocomplete="off" placeholder="What dictation hears" value="${esc(e.dictText||'')}"></label><div class="ls-acts">${dictBtn('recIn')}<button type="button" class="btn small" data-pl="dcomp">Compare with the target</button></div>
       ${e.dfb?`<p class="fb ${e.dok?'good':'bad'}" aria-live="polite">${e.dfb}</p>`:''}`:''}
     <p class="muted small">Listen to the model, record, compare the two, then rate honestly. Rating feeds spaced review for this sound.</p>`},
   foot:e=>footWrap('','',e.rated?`<span class="small">What went wrong?</span><div class="seg" role="group" aria-label="What went wrong?">${[['length','Length'],['retroflex','Retroflex'],['dental','Teeth/lips'],['puff','Puff of air']].map(([k,l])=>`<button type="button" data-pl="atag" data-k="${k}">${l}</button>`).join('')}<button type="button" data-pl="atag" data-k="">Skip</button></div>`
@@ -290,7 +336,11 @@ SCREENS.record={graded:true,
     if(a==='rate'){const v=+b.dataset.v;noteSound(e,v===2);record(e,v===2);if(v===2){advance()}else{e.rated=true;renderPlayer()}return true}
     if(a==='atag'){if(b.dataset.k)accAdd(b.dataset.k);advance();return true}
   },
-  onLeave:()=>{if(recState){try{recState.rec.stop()}catch(err){}recState=null}}
+  input:(ev,e)=>{if(ev.target.id==='recIn')e.dictText=ev.target.value},
+  onLeave:e=>{
+    stopRecording(true);
+    if(e.own){URL.revokeObjectURL(e.own);delete e.own}
+  }
 };
 SCREENS.shadow={graded:true,
   body:e=>`<p class="ex-tag">Pronunciation · Shadowing</p><h2 class="ex-h">Speak over the voice</h2>

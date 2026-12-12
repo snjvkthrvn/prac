@@ -59,21 +59,37 @@ function openPlayer(){
   let el=$('#player');
   if(!el){el=document.createElement('div');el.id='player';el.className='player';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Sitting');document.body.appendChild(el);el.addEventListener('click',onPlayerClick);el.addEventListener('input',onPlayerInput)}
   closePlayer._trig=document.activeElement;
-  el.hidden=false;document.body.classList.add('in-player');
-  const x=el.querySelector('[data-pl="quit"]');if(x)x.focus();
+  el.setAttribute('aria-label',({study:'Study',lab:'Pronunciation lab',audit:'Audit',sitting:'Sitting'})[SES.kind]);
+  el.hidden=false;document.body.classList.add('in-player');setPageInert(true);
+}
+function setPageInert(on){
+  for(const el of $$('.top,.bnav,.foot,.skip-link,#app,#saveWarning'))el.inert=on;
+}
+// Rendering a screen replaces its controls. Match the whole action (including
+// its word, option index, etc.) so focus doesn't jump to the first button.
+function matchingControl(root,previous){
+  if(!previous)return null;
+  if(previous.id)return document.getElementById(previous.id);
+  const attrs=Object.entries(previous.dataset);
+  if(!attrs.length)return null;
+  return $$('button,a,input,textarea',root).find(el=>attrs.every(([k,v])=>el.dataset[k]===v));
 }
 function leaveScreen(){
   if(!SES)return;const e=SES.queue[SES.i],S=e&&SCREENS[e.t];
+  if(dictFor&&dict){dictFor=null;dict.stop().catch(()=>{})}
   if(S&&S.onLeave&&!e._left){e._left=true;S.onLeave(e)}
 }
 function endRunApply(){leaveScreen();if(typeof applyRun==='function')applyRun()}
 function closePlayer(quiet){
-  if(SES){accrueStop();leaveScreen();if(typeof stopTimers==='function')stopTimers()
-    if(closePlayer._trig&&closePlayer._trig.focus)try{closePlayer._trig.focus()}catch(err){} closePlayer._trig=null}
-  if(dictFor&&dict)dict.stop().catch(()=>{});
+  const trigger=closePlayer._trig;closePlayer._trig=null;
+  if(SES){accrueStop();leaveScreen();stopTimers()}
+  if(explCtl){explCtl.abort();explCtl=null}
   stopSay();SES=null;const el=$('#player');if(el){el.hidden=true;el.innerHTML=''}
-  document.body.classList.remove('in-player');
-  if(!quiet){render(false);refreshTop()}
+  document.body.classList.remove('in-player');setPageInert(false);
+  if(!quiet){
+    render(false);
+    (matchingControl(app,trigger)||app).focus({preventScroll:true});
+  }
 }
 // The record and the summary share one clock. Only time spent on a visible
 // study screen counts. Settling, setup and rest have no strand.
@@ -90,7 +106,7 @@ function accrueStop(){
 document.addEventListener('visibilitychange',()=>{
   if(!SES||!SES.cur)return;
   if(document.hidden)accrueStop();
-  else if(SES.cur.t0==null)SES.cur.t0=Date.now();
+  else if(!SES.confirm&&SES.cur.t0==null)SES.cur.t0=Date.now();
 });
 function showEx(){
   accrueStop();
@@ -102,7 +118,7 @@ function showEx(){
   if(e.pearl){SES.pendingPearl=e.pearl;SES.priorMisses=SES.bad-SES.redeemed}
   const S=SCREENS[e.t];if(S&&S.onShow)S.onShow(e);
   accrueStart(e);
-  renderPlayer();
+  renderPlayer(true);
   if(e.audio&&(e.audioOnly||prefs.auto))say(e.audio,false,e.voice?{voice:e.voice}:null);
   const f=$('#player .pl-body');if(f)f.scrollTop=0;
 }
@@ -197,7 +213,7 @@ function optsHTML(e){
   const fb=SES.phase==='fb',short=e.opts.every(o=>!o.sub&&String(o.label).length<16);
   return `<div class="ex-opts${short?' grid':''}" role="radiogroup" aria-label="Choices">${e.opts.map((o,i)=>{
     let st='';if(fb){if(i===e.ans)st=' right';else if(i===SES.sel)st=' wrong'}else if(SES.sel===i)st=' sel';
-    return `<button type="button" class="ex-opt${st}" data-pl="opt" data-i="${i}" role="radio" aria-checked="${SES.sel===i}"${fb?' disabled':''}><span class="k" aria-hidden="true">${i+1}</span><span class="ot"><span class="ol"${o.lang?` lang="${o.lang}"`:''}>${esc(o.label)}</span>${o.sub&&prefs.tr!=='off'?`<span class="os">${esc(o.sub)}</span>`:''}</span></button>`}).join('')}</div>`;
+    return `<button type="button" class="ex-opt${st}" data-pl="opt" data-i="${i}" role="radio" tabindex="${(SES.sel??0)===i?0:-1}" aria-checked="${SES.sel===i}"${fb?' disabled':''}><span class="k" aria-hidden="true">${i+1}</span><span class="ot"><span class="ol"${o.lang?` lang="${o.lang}"`:''}>${esc(o.label)}</span>${o.sub&&prefs.tr!=='off'?`<span class="os">${esc(o.sub)}</span>`:''}</span></button>`}).join('')}</div>`;
 }
 function tileHTML(e,ti,kind,pos,ghost){
   const t=e.tiles[ti],isTa=e.lang==='ta';
@@ -256,14 +272,45 @@ function topHTML(){
   return `<div class="pl-top"><div class="pl-top-in"><button type="button" class="pl-x" data-pl="quit" aria-label="Leave">${ICON.x}</button>
   <div class="pl-bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div></div>`;
 }
-function renderPlayer(){
+function renderPlayer(fresh=false){
   const el=$('#player');if(!el||!SES)return;
+  // Background updates (e.g. a completed recording) can wait until the
+  // learner dismisses the exit dialog. Keep the form under it intact.
+  if(SES.confirm){SES.redraw=true;return}
   const e=SES.queue[SES.i];if(!e)return;
-  const ae=document.activeElement&&el.contains(document.activeElement)?document.activeElement:null;
-  const keep=ae&&ae.id?ae.id:null,keepBtn=ae&&ae.dataset&&ae.dataset.pl?ae.dataset.pl+':'+(ae.dataset.i||''):null;
-  el.innerHTML=`${topHTML()}<div class="pl-body"><div class="pl-in${e.retry?' is-retry':''}${SCREENS[e.t]?' scr scr-'+e.t:''}">${e.retry?'<p class="ex-tag redo">Once more</p>':''}${bodyHTML(e)}${SES.expl?explHTML():''}</div></div>${footHTML(e)}${SES.confirm?confirmHTML():''}`;
-  if(keep){const x=document.getElementById(keep);if(x){x.focus();if(x.setSelectionRange&&x.value!=null)try{x.setSelectionRange(x.value.length,x.value.length)}catch(err){}}}
-  else if(keepBtn){const [pl,i]=keepBtn.split(':');const x=el.querySelector(`[data-pl="${pl}"]${i?`[data-i="${i}"]`:''}`);if(x)x.focus()}
+  const prev=!fresh&&el.contains(document.activeElement)?document.activeElement:null;
+  const y=fresh?0:$('.pl-body',el)?.scrollTop||0;
+  el.innerHTML=`${topHTML()}<div class="pl-body"><div class="pl-in${e.retry?' is-retry':''}${SCREENS[e.t]?' scr scr-'+e.t:''}">${e.retry?'<p class="ex-tag redo">Once more</p>':''}${bodyHTML(e)}${SES.expl?explHTML():''}</div></div>${footHTML(e)}`;
+  $('.pl-body',el).scrollTop=y;
+  const control=matchingControl(el,prev);
+  if(control&&!control.disabled){
+    control.focus({preventScroll:true});
+    if(prev.selectionStart!=null)control.setSelectionRange(prev.selectionStart,prev.selectionEnd);
+    return;
+  }
+  const target=SES.phase==='fb'?$('.pl-fb',el):$('.pl-in h2',el)||$('.pl-in',el);
+  target.tabIndex=-1;target.focus({preventScroll:true});
+}
+function toggleConfirm(show){
+  const el=$('#player');
+  if(show){
+    accrueStop();stopSay();
+    if(recState){stopRecording();renderPlayer()}
+    if(dictFor&&dict){dictFor=null;dict.stop().catch(()=>{});renderDictBtns()}
+    $('audio',el)?.pause();
+    SES.exitFocus=document.activeElement;SES.confirm=true;
+    for(const child of el.children)child.inert=true;
+    el.insertAdjacentHTML('beforeend',confirmHTML());
+    $('[data-pl="keep"]',el).focus();
+  }else{
+    $('.pl-modal',el).remove();
+    for(const child of el.children)child.inert=false;
+    SES.confirm=false;
+    if(SES.cur&&!document.hidden)SES.cur.t0=Date.now();
+    const prev=SES.exitFocus;SES.exitFocus=null;
+    (el.contains(prev)?prev:$('[data-pl="quit"]',el)).focus({preventScroll:true});
+    if(SES.redraw){SES.redraw=false;renderPlayer()}
+  }
 }
 const confirmHTML=()=>`<div class="pl-modal" role="alertdialog" aria-modal="true" aria-labelledby="qtH"><div class="pl-modal-in"><h2 id="qtH">${SES.kind==='sitting'?'End the sitting now?':SES.kind==='audit'?'Leave the audit?':'Stop here?'}</h2><p class="muted">${SES.kind==='audit'?'Nothing from this audit is saved.':'What you have done so far is kept.'}</p><div class="pl-acts col"><button type="button" class="btn primary big" data-pl="keep">Keep going</button><button type="button" class="btn ghost" data-pl="leave">${SES.kind==='sitting'?'End it':'Leave'}</button></div></div></div>`;
 
@@ -284,8 +331,8 @@ function onPlayerClick(ev){
   if(sayB){say(sayB.dataset.say,!!sayB.dataset.slow);if(!sayB.dataset.pl)return}
   const b=t.closest('[data-pl]');if(!b||b.disabled)return;
   const a=b.dataset.pl,i=+b.dataset.i,e=SES.queue[SES.i];
-  if(a==='quit'){SES.confirm=true;renderPlayer();$('#player [data-pl="keep"]').focus();return}
-  if(a==='keep'){SES.confirm=false;renderPlayer();return}
+  if(a==='quit')return e.t==='summary'?closePlayer():toggleConfirm(true);
+  if(a==='keep')return toggleConfirm(false);
   if(a==='leave'){if(SES.kind!=='audit')endRunApply();return closePlayer()}
   if(a==='close')return closePlayer();
   if(a==='dict')return startDict(b.dataset.for);
@@ -311,24 +358,40 @@ function onPlayerInput(ev){
   const btn=$('#player [data-pl="check"]');if(btn)btn.disabled=!canCheck(e);
 }
 document.addEventListener('keydown',ev=>{
-  if(!SES||$('#player').hidden)return;
-  const inText=ev.target.closest&&ev.target.closest('textarea,input');
-  if(ev.key==='Escape'){ev.preventDefault();SES.confirm=!SES.confirm;renderPlayer();return}
-  if(ev.key==='Tab'){const f=$$('#player button:not([disabled]), #player textarea, #player input, #player [href]').filter(x=>x.offsetParent!==null);if(f.length){const first=f[0],last=f[f.length-1];if(ev.shiftKey&&document.activeElement===first){ev.preventDefault();last.focus()}else if(!ev.shiftKey&&document.activeElement===last){ev.preventDefault();first.focus()}}return}
-  if(SES.confirm)return;
-  if(ev.target.id==='plType'&&ev.key==='Enter'&&!ev.ctrlKey&&!ev.metaKey)return;
+  if(!SES||$('#player').hidden||ev.isComposing)return;
   const e=SES.queue[SES.i];if(!e)return;
+  const inText=ev.target.closest&&ev.target.closest('textarea,input');
+  if(ev.key==='Escape'){ev.preventDefault();return e.t==='summary'?closePlayer():toggleConfirm(!SES.confirm)}
+  if(ev.key==='Tab'){
+    const root=SES.confirm?$('#player .pl-modal'):$('#player');
+    const f=$$('button,input,textarea,[href],summary,audio[controls]',root).filter(x=>!x.disabled&&x.tabIndex>=0&&x.getClientRects().length);
+    const first=f[0],last=f[f.length-1];
+    if(ev.shiftKey&&ev.target===first){ev.preventDefault();last.focus()}
+    else if(!ev.shiftKey&&ev.target===last){ev.preventDefault();first.focus()}
+    return;
+  }
+  if(SES.confirm)return;
+  if(ev.target.matches('audio,summary'))return;
+  if(ev.target.id==='plType'&&ev.key==='Enter'&&!ev.ctrlKey&&!ev.metaKey)return;
   const S=SCREENS[e.t];
   if(ev.key==='Enter'&&!ev.shiftKey){
+    if(ev.target.closest('button,a'))return;
     if(S){if(inText&&ev.target.tagName==='TEXTAREA')return;if(S.enter){ev.preventDefault();S.enter(e)}return}
     ev.preventDefault();
     if(SES.phase==='fb'||(e.t==='match'&&SES.m.done.size===e.pairs.length))return advance();
     return check();
   }
-  if(inText||SES.phase!=='ask'||S)return;
+  if(inText||SES.phase!=='ask'||S||ev.altKey||ev.ctrlKey||ev.metaKey)return;
+  if(ev.target.matches('[role="radio"]')&&['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(ev.key)){
+    ev.preventDefault();
+    const step=ev.key==='ArrowRight'||ev.key==='ArrowDown'?1:-1;
+    const i=(+ev.target.dataset.i+step+e.opts.length)%e.opts.length;
+    const next=$('#player [data-pl="opt"][data-i="'+i+'"]');
+    next.focus();next.click();return;
+  }
   if(/^[1-9]$/.test(ev.key)){
     const n=+ev.key-1;
-    if(e.t==='pick'&&n<e.opts.length){SES.sel=n;SFX.tap();renderPlayer()}
+    if(e.t==='pick'&&n<e.opts.length){SES.sel=n;SFX.tap();renderPlayer();if(ev.target.matches('[role="radio"]'))$('#player [aria-checked="true"]').focus()}
     else if(e.t==='build'){const free=e.tiles.map((_,j)=>j).filter(j=>!SES.built.includes(j));if(n<free.length){SES.built.push(free[n]);renderPlayer()}}
   }else if(ev.key==='Backspace'&&e.t==='build'&&SES.built.length){SES.built.pop();renderPlayer()}
 });
@@ -353,10 +416,10 @@ async function explain(){
   if(explCtl)explCtl.abort();
   const ctl=new AbortController(),S0=SES;explCtl=ctl;
   SES.expl={text:''};renderPlayer();
-  const paint=t=>{if(SES!==S0||!SES.expl)return;SES.expl.text=t;const b=$('#explBox .expl-t');if(b)b.innerHTML=mdHTML(t)};
+  const paint=t=>{if(ctl.signal.aborted||SES!==S0||!SES.expl)return;SES.expl.text=t;const b=$('#explBox .expl-t');if(b)b.innerHTML=mdHTML(t)};
   try{const res=await sample(explainPrompt(e,r),{signal:ctl.signal,onText:({text})=>paint(text)});paint(res.text)}
   catch(err){
-    if(SES!==S0||!SES.expl)return;const c=err&&err.code;
+    if(ctl.signal.aborted||SES!==S0||!SES.expl)return;const c=err&&err.code;
     if(c==='cancelled'){SES.expl=null;renderPlayer();return}
     if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(c)){sample=null;document.body.classList.remove('has-ask');SES.expl=null;renderPlayer();return}
     SES.expl={err:c==='rate_limited'?'Too many questions for now. Try again in a little while.':'The explanation did not come through. Try again later.'};renderPlayer();
