@@ -1,0 +1,13 @@
+{
+  "source": "Tamil Wikisource (Thiruvavaduthurai Adheenam text) cross-checked against Project Madurai (PM0004, PM0009, PM0010)",
+  "license": "Public-domain classical Tamil text; Tamil Wikisource CC BY-SA 4.0; study labels and worked lesson notes written for Tirumantira Vazhi",
+  "generated": "src/mantiram-data.js via tools/mantiram_data.py",
+  "rows": 3047,
+  "chapters": 230,
+  "books": 10,
+  "sha256": {
+    "src/mantiram-data.js": "B31C75EBEDAF35D017E38816D3D071EE9A545851B6D8BA4D950557DCDDA1AA76",
+    "src/mantirams.js": "DB026DA9701831E46ACBA368377808201982E3837E395B70D1D35CCBBB12B3C1"
+  },
+  "note": "Regenerate src/mantiram-data.js via tools/mantiram_data.py, then update these hashes in the same commit. Fonts are self-hosted (src/fonts.css), so index.html works fully offline."
+}
