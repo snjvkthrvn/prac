@@ -1,0 +1,4 @@
+# The build and corpus checks compare these files byte for byte.
+index.html text eol=lf
+src/mantiram-data.js text eol=lf
+src/mantirams.js text eol=lf

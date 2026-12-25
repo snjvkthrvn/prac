@@ -132,7 +132,9 @@ function kIndex(){
     const K=kuralAt(n),C=chapterAt(K.ch),t=K.raw.map(l=>l.join(' ')).join(' '),kt=(KROWS[n-1]||'').split('|').join(' ');
     const sp=trWith(spokenWord,t);let fold='';try{fold=deacc(skel(sp))}catch(e){}
     const enParts=[K.L?K.L.en+' '+K.L.theme:'',getAttempt(n)||'',C.en].filter(Boolean).join(' ').toLowerCase();
-    KIDX.push({n,ta:taKey(K.cirs.join(''))+taKey(kt),en:enParts,lat:deacc(sp)+' '+deacc(trWith(isoWord,t))+' '+fold});
+    // Worked lessons also give the separate words behind joined poetic forms.
+    const ta=K.L?[taKey(t),taKey(kt),taKey(K.L.split)].join(' '):taKey(kt);
+    KIDX.push({n,ta,en:enParts,lat:deacc(sp)+' '+deacc(trWith(isoWord,t))+' '+fold});
   }
   return KIDX;
 }
