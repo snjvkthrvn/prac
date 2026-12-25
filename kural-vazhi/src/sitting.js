@@ -43,7 +43,7 @@ function pearlQueue(P){
   const K=kuralAt(P.n);
   if(P.kind==='worked'&&BY_N[P.n]){const L=BY_N[P.n];
     return [{t:'listen',K,pearl:P,strand:'i'},{t:'study',L,fade:fadeOf(P.n),strand:'l'},...kuralExercises(L),exKType(K),{t:'collect',K,L,strand:'l'},{t:'mark',m:'pearl',p:P}]}
-  return [{t:'listen',K,pearl:P,strand:'i'},{t:'attempt',K,strand:'i'},{t:'collect',K,strand:'l'},exKWhich(K),exKComplete(K),exKOrder(K,false),exKOrder(K,true),{t:'mark',m:'pearl',p:P}];
+  return [{t:'listen',K,pearl:P,strand:'i'},{t:'attempt',K,strand:'i'},{t:'collect',K,strand:'l'},exKWhich(K),exKMeaning(K),exKChapter(K),exKComplete(K),exKOrder(K,false),exKOrder(K,true),{t:'mark',m:'pearl',p:P}];
 }
 function gapQueue(g){
   if(g.kind==='kural'||g.kind==='worked'){const K=kuralAt(g.n);return [{t:'listen',K,brief:1,gap:g,strand:'i'},exKComplete(K),exKType(K)]}
@@ -53,9 +53,9 @@ function gapQueue(g){
 }
 function reviewQueue(it){
   const q=[];
-  it.ks.forEach((n,i)=>{const K=kuralAt(n);q.push(i%3===0?exKType(K):i%3===1?exKComplete(K):exKOrder(K,true))});
+  it.ks.forEach((n,i)=>{const K=kuralAt(n),ex=i%3===0?exKType(K):i%3===1?exKComplete(K):exKOrder(K,true);q.push({...ex,review:true})});
   it.ws.forEach(id=>{const o=state.wd[id];if(!o)return;if(o.pat&&PBY[o.pat])q.push(exPatMeaning(PBY[o.pat],Math.floor(Math.random()*9),true));else q.push({t:'flash',id,wid:id,noRetry:true,strand:'l'})});
-  missKeys().filter(k=>!/^kq:/.test(k)||!it.ks.includes(+k.split(':')[2])).slice(0,3).forEach(k=>{const e=exFromKey(k);if(e)q.push(e)});
+  missKeys().filter(k=>!/^kq:/.test(k)||!it.ks.includes(+k.split(':')[2])).slice(0,3).forEach(k=>{const e=exFromKey(k);if(e)q.push({...e,noSeen:true})});
   return shuffle(q);
 }
 function itemQueue(it){
@@ -82,16 +82,17 @@ function planListHTML(plan){
 }
 
 /* ---------- starting runs ---------- */
-function startSitting(lenKey){
+function startSitting(lenKey,preview){
   closeSheet&&closeSheet();
-  const plan=planSitting(lenKey||prefs.len),q=[{t:'breath',min:plan.lens.breath},{t:'gather'}];
-  if(plan.pearl&&plan.pearl.kind==='kural'&&plan.pearl.c&&plan.pearl.c!==ancCh())setAnchor(plan.pearl.c);
+  const plan=preview||planSitting(lenKey||prefs.len),q=[{t:'breath',min:plan.lens.breath},{t:'gather'}];
+  if(plan.pearl!==state.pick&&plan.pearl?.kind==='kural'&&plan.pearl.c&&plan.pearl.c!==ancCh())setAnchor(plan.pearl.c);
   plan.items.forEach(it=>q.push(...itemQueue(it)));
   q.push({t:'mark',m:'teach'},{t:'rest',min:plan.lens.rest},{t:'summary'});
   startRun({kind:'sitting',plan,target:plan.target,queue:q,revK:plan.items.filter(i=>i.kind==='review').flatMap(i=>i.ks)});
 }
 function startQuick(P){
-  startRun({kind:'study',queue:[...pearlQueue(P),...(P.kind==='kural'||P.kind==='worked'?[{t:'explain',n:P.n,strand:'o'}]:[]),{t:'summary'}]});
+  if(auditHold()&&(P.kind==='kural'||P.kind==='worked'||P.kind==='sound'||P.kind==='pattern')){toast('New material is paused by the last audit. Reviewing what is due instead.');return startReview()}
+  startRun({kind:'study',queue:[...pearlQueue(P),...(P.kind==='kural'||P.kind==='worked'?[{t:'explain',n:P.n,strand:'o'}]:[]),{t:'rest',min:12},{t:'summary'}]});
 }
 function startReview(){
   const ks=kDue().slice(0,8),ws=wdDue().slice(0,12);
@@ -99,7 +100,20 @@ function startReview(){
   startRun({kind:'study',queue:[...reviewQueue({ks,ws}),{t:'summary'}]});
 }
 function startRead(c){startRun({kind:'study',queue:[{t:'read',c,strand:'i'},{t:'summary'}]})}
-function studyKural(n){const P=BY_N[n]&&!nodeDone('k'+n)?{kind:'worked',n,id:'k'+n}:{kind:'kural',n};startQuick(P)}
+function startChapterStudy(c){
+  if(auditHold()){toast('New material is paused by the last audit. Reviewing what is due instead.');return startReview()}
+  const ks=[...chKurals(c)].sort((a,b)=>(kp(a)>=3)-(kp(b)>=3)).slice(0,3),q=[{t:'read',c,strand:'i'}];
+  ks.forEach(n=>q.push(...pearlQueue({kind:'kural',n})));
+  q.push({t:'rest',min:12},{t:'summary'});
+  startRun({kind:'study',queue:q});
+}
+function startPronLab(){
+  const due=soundDue();
+  startRun({kind:'lab',queue:[...pronQueue(),{t:'summary'}]});
+  if(due.length)toast('Sounds due for review are in this lab run.');
+}
+function studyKural(n){if(auditHold()){toast('New material is paused by the last audit. Reviewing what is due instead.');return startReview()}
+  const P=BY_N[n]&&!nodeDone('k'+n)?{kind:'worked',n,id:'k'+n}:{kind:'kural',n};startQuick(P)}
 
 /* ---------- the top bar during a sitting ---------- */
 let tickT=null,brT=null,restT=null;
@@ -128,6 +142,10 @@ function wander(){
 // after each screen: stop the focus block when time is up; every 15 minutes, a moment of reflection
 function sitHook(){
   if(!inFocus())return false;
+  // The final answer may land on the time boundary. Apply its completion
+  // before skipping optional items or inserting a reflection break.
+  while(SES.queue[SES.i]?.t==='mark'&&SES.queue[SES.i].m==='pearl')runMark(SES.queue[SES.i++]);
+  if(!SES.timeUp&&Date.now()>=SES.focusEnd)tick();
   const tIdx=SES.queue.findIndex((x,j)=>j>=SES.i&&x.t==='mark'&&x.m==='teach');
   if(tIdx<0)return false;
   if(SES.timeUp&&SES.i<tIdx){SES.total-=SES.queue.slice(SES.i,tIdx).filter(x=>x.t!=='mark').length;SES.i=tIdx;showEx();return true}
@@ -139,13 +157,18 @@ function sitHook(){
 function runMark(e){
   if(e.m==='pearl'){
     const P=e.p;
-    if(P.kind==='sound'||P.kind==='pattern'||P.kind==='worked')markNode(P.id||('k'+P.n),true);
+    SES.pendingPearl=null;
+    const failedWorked=P.kind==='worked'&&SES.kmap&&SES.kmap[P.n]&&!Object.values(SES.kmap[P.n]).every(Boolean);
+    const failedRun=SES.bad-SES.redeemed>(SES.priorMisses||0);
+    if(failedWorked||failedRun){SES.pearlFailed=P;persist();return}
+    if(state.pick.kind&&pearlKey(state.pick)===pearlKey(P))state.pick={t:Date.now()};
+    if(P.kind==='sound'||P.kind==='pattern'||P.kind==='worked')markNode(P.id||('k'+P.n),true,{skip:0});
     if(P.kind==='pattern'){const PL=PLESSONS.find(x=>x.id===P.id);PL.ids.forEach(id=>{const T=PBY[id];if(!state.wd['p:'+id]||state.wd['p:'+id].x)state.wd['p:'+id]={ta:T.form,g:T.gist,pat:id,b:0,d:Date.now()+DAY,t:Date.now()}})}
     if(P.kind==='sound'&&P.id==='s5')kHeard(1);
     SES.pearlDone=P;persist();
   }
   if(e.m==='teach'){
-    SES.teachStarted=true;SES.focusSecs=Math.min((Date.now()-SES.focusStart)/1000,(SES.plan.lens.focus+10)*60);clearInterval(tickT);
+    SES.teachStarted=true;clearInterval(tickT);
     let items=SES.studied.slice(-3);
     if(!items.length){const pool=SES.revK.length?SES.revK:kKnown();if(pool.length)items=[{kind:'kural',n:pick(pool)}]}
     const scr=items.map(it=>({t:'teach',it,strand:'o'}));
@@ -157,17 +180,25 @@ function runMark(e){
 function applyRun(){
   if(!SES||SES.applied||SES.kind==='audit')return;SES.applied=true;accrueStop();
   const R=SES,now=Date.now();
-  for(const k in R.kseen)kReview(+k,R.kseen[k]);
-  if(state.pick&&state.pick.kind&&pearlDone(state.pick))state.pick={t:now};
-  if(R.kind==='sitting'&&R.teachRes&&R.teachRes.length)setGaps(R.teachRes.filter(x=>x.gap).map(x=>x.it));
-  const f=R.kind==='sitting'?(R.focusSecs||(R.focusStart?Math.min((now-R.focusStart)/1000,(R.plan.lens.focus+10)*60):0)):Math.min((now-R.start)/1000,3*3600);
-  logAdd({f,i:R.str.i,l:R.str.l,o:R.str.o,u:R.str.u,n:R.kind==='sitting'?1:0,w:R.w});
+  for(const k in R.kseen){
+    // Leaving after one correct answer does not finish the rest of a lesson.
+    if(R.kseen[k]&&R.pendingPearl&&R.pendingPearl.n===+k)continue;
+    kReview(+k,R.kseen[k]);
+  }
+  if(R.smap)for(const sid in R.smap){const v=R.smap[sid];soundReview(sid,v.filter(Boolean).length>=Math.ceil(v.length/2))}
+  if(state.pick.kind&&!state.pick.repeat&&pearlDone(state.pick))state.pick={t:now};
+  if(R.kind==='sitting'&&R.teachRes&&R.teachRes.length){const key=it=>it.kind==='kural'||it.kind==='worked'?'k'+it.n:it.id;
+    const retested=new Set(R.teachRes.map(x=>key(x.it))),kept=gaps().filter(g=>!retested.has(key(g)));
+    setGaps([...kept,...R.teachRes.filter(x=>x.gap).map(x=>x.it)])}
+  R.focusSecs=Math.min(R.focusSecs||0,R.kind==='sitting'?R.plan.lens.focus*60:3*3600);
+  const n=R.kind==='sitting'&&R.focusStart?1:0;
+  if(n||R.focusSecs)logAdd({f:R.focusSecs,...R.str,n,w:R.w});
   persist();
 }
 
 /* ---------- dictation: say it instead of typing (Tamil, where Claude offers it) ---------- */
 let dictFor=null,dictOff=null;
-const dictBtn=id=>dict&&dictTa?`<button type="button" class="btn small dict-b" data-pl="dict" data-for="${id}">${ICON.mic}<span>${dictFor===id?'Stop':'Say it'}</span></button><span class="dict-p muted small" id="dictP-${id}"></span>`:'';
+const dictBtn=id=>dict&&dictTa&&!prefs.aiFree&&!(SES&&SES.kind==='audit')?`<button type="button" class="btn small dict-b" data-pl="dict" data-for="${id}">${ICON.mic}<span>${dictFor===id?'Stop':'Say it'}</span></button><span class="dict-p muted small" id="dictP-${id}"></span><span class="muted small">Dictation sends audio to Claude.</span>`:'';
 function renderDictBtns(){$$('#player .dict-b').forEach(b=>{b.querySelector('span').textContent=dictFor===b.dataset.for?'Stop':'Say it';b.classList.toggle('on',dictFor===b.dataset.for)})}
 function startDict(id){
   if(!dict)return;
@@ -193,6 +224,7 @@ function startBreath(e){
   const step=()=>{
     if(!SES||SES.queue[SES.i]!==e){clearInterval(brT);return}
     const el=(Date.now()-t0)/1000;
+    if(SES.confirm)return;
     if(el>=total){clearInterval(brT);e.done=true;SFX.bell();advance();return}
     const inC=el%cyc;let acc=0,ph=0;while(ph<P.seq.length-1&&inC>=acc+P.seq[ph][1]){acc+=P.seq[ph][1];ph++}
     const [lab,len,big]=P.seq[ph],left=Math.ceil(acc+len-inC),dot=$('#brDot');
@@ -202,6 +234,131 @@ function startBreath(e){
   };
   clearInterval(brT);brT=setInterval(step,200);setTimeout(step,30);
 }
+function noteSound(e,ok){if(!e.sid)return;SES.smap=SES.smap||{};(SES.smap[e.sid]=SES.smap[e.sid]||[]).push(!!ok)}
+SCREENS.beats={graded:true,
+  body:e=>`<p class="ex-tag">Pronunciation · Timing</p><h2 class="ex-h">How many beats does the marked part last?</h2>
+    <div class="ex-big"><span class="ex-big-ta" lang="ta">${e.mark&&e.target.includes(e.mark)?esc(e.target).replace(esc(e.mark),`<mark>${esc(e.mark)}</mark>`):esc(e.target)}</span>
+      <div class="ex-big-sub"><span>${esc(e.gloss)}</span></div></div>
+    <div class="ls-acts"><button type="button" class="btn spk" data-say="${esc(e.target)}">${SPK} Hear it</button>
+      <button type="button" class="btn" data-pl="tap">Tap the beats <span class="tnum">${'●'.repeat(e.taps||0)}</span></button>
+      <button type="button" class="btn ghost" data-pl="treset">Reset taps</button></div>
+    <p class="muted">Only the marked part is counted: a long vowel lasts two beats; a double consonant holds its closure for one extra beat. Tap as you say it slowly.</p>
+    ${e.checked?`<p class="fb ${e.taps===e.beats?'good':'bad'}" aria-live="polite">${e.taps===e.beats?`Right: ${e.beats} beat${e.beats>1?'s':''}.`:`That was ${e.beats} beat${e.beats>1?'s':''} — say it again slowly and hold the long part.`}</p>`:''}`,
+  foot:e=>footWrap('','',e.checked?contBtn():`<button type="button" class="btn primary big" data-pl="bcheck">Check</button>`),
+  click:(a,b,e)=>{if(a==='tap'){e.taps=(e.taps||0)+1;SFX.tap();renderPlayer();return true}
+    if(a==='treset'){e.taps=0;renderPlayer();return true}
+    if(a==='bcheck'){e.checked=true;const ok=e.taps===e.beats;ok?SFX.ok():SFX.bad();record(e,ok);renderPlayer();return true}}
+};
+let recState=null;
+function releaseMic(take){
+  clearTimeout(take.timeout);
+  take.stream?.getTracks().forEach(track=>track.stop());
+}
+function stopRecording(discard=false){
+  const take=recState;if(!take)return;
+  // Invalidate an outstanding permission request too. getUserMedia itself
+  // cannot be cancelled, so the continuation will release any late stream.
+  if(discard||!take.rec)recState=null;
+  try{if(take.rec?.state==='recording')take.rec.stop()}
+  finally{releaseMic(take)}
+}
+async function measureTake(blob){
+  let ctx;
+  try{
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const buf=await ctx.decodeAudioData(await blob.arrayBuffer());
+    const ch=buf.getChannelData(0),bins=48,wave=[];
+    for(let i=0;i<bins;i++){
+      let m=0;const s=Math.floor(i*ch.length/bins),en=Math.floor((i+1)*ch.length/bins);
+      for(let j=s;j<en;j+=Math.max(1,Math.floor((en-s)/50)))m=Math.max(m,Math.abs(ch[j]));
+      wave.push(Math.round(m*100)/100);
+    }
+    return {wave,dur:Math.round(buf.duration*100)/100};
+  }catch{return {wave:null,dur:null}}
+  finally{if(ctx)ctx.close().catch(()=>{})}
+}
+async function toggleRecord(e){
+  if(recState){stopRecording();renderPlayer();return}
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Recording is unavailable. Say it aloud, then rate yourself.');return}
+  const take=recState={screen:e};
+  const active=()=>recState===take&&SES?.queue[SES.i]===e;
+  renderPlayer();
+  try{
+    const stream=take.stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    if(!active()){releaseMic(take);return}
+    if(document.hidden||SES.confirm){stopRecording(true);renderPlayer();return}
+    const rec=take.rec=new MediaRecorder(stream),chunks=[];
+    rec.ondataavailable=ev=>{if(ev.data.size)chunks.push(ev.data)};
+    rec.onerror=()=>{
+      releaseMic(take);
+      if(active()){recState=null;toast('Recording stopped. Please try again.');renderPlayer()}
+    };
+    rec.onstop=async()=>{
+      releaseMic(take);
+      if(!active())return;
+      if(!chunks.length){recState=null;toast('No audio captured. Try again.');renderPlayer();return}
+      const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});
+      const analysis=await measureTake(blob);
+      if(!active())return;
+      recState=null;
+      if(e.own)URL.revokeObjectURL(e.own);
+      Object.assign(e,analysis,{own:URL.createObjectURL(blob)});
+      renderPlayer();
+    };
+    rec.start();
+    take.timeout=setTimeout(()=>{if(active())stopRecording()},30000);
+    renderPlayer();
+  }catch{
+    releaseMic(take);
+    if(active()){recState=null;toast('Microphone unavailable. Say it aloud, then rate yourself.');renderPlayer()}
+  }
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&recState){stopRecording();renderPlayer()}
+});
+const waveSVG=e=>e.wave?`<svg viewBox="0 0 96 24" style="width:100%;height:36px" role="img" aria-label="Your voice waveform, ${e.dur||'?'} seconds"><polyline fill="none" stroke="currentColor" stroke-width="1" points="${e.wave.map((v,i)=>`${i*2},${22-v*20}`).join(' ')}"/></svg><p class="small muted">Your take: ${e.dur||'?'}s. A held long vowel or a double consonant's silence should be visible as length or a flat gap.</p>`:'';
+SCREENS.record={graded:true,
+  body:e=>{const hide=prefs.noGuide&&!e.revealed;return `<p class="ex-tag">Pronunciation · ${esc(e.sname||'Say it')}</p><h2 class="ex-h">${voiceText('Say it like the model','Say the word aloud')}</h2>
+    <p class="note">${esc(e.cue||'')}</p>
+    <div class="ex-big"><span class="ex-big-ta" lang="ta">${esc(e.target)}</span>
+      <div class="ex-big-sub"><span>${hide?'Guide hidden until after you try':esc(e.gloss||'')}</span></div></div>
+    ${hide?`<div class="center"><button type="button" class="btn small" data-pl="reveal">Reveal guide</button></div>`:''}
+    <div class="ls-acts"><button type="button" class="btn spk" data-say="${esc(e.target)}">${SPK} Model</button>
+      <button type="button" class="btn spk" data-say="${esc(e.target)}" data-slow="1">Slowly</button>
+      <button type="button" class="btn ${recState?'primary':''}" data-pl="rec"${recState?.rec?.state==='inactive'?' disabled':''}>${!recState?'Record yourself':!recState.rec?'Cancel microphone request':recState.rec.state==='inactive'?'Preparing audio…':'Stop recording'}</button></div>
+    <p class="muted small">Record up to 30 seconds. Your take stays on this device and clears when you leave this word.</p>
+    ${e.own?`<audio controls src="${e.own}" aria-label="Your recording" style="width:100%"></audio>${waveSVG(e)}`:''}
+    ${dict&&dictTa&&!prefs.aiFree?`<label class="fld"><span>Or let dictation check you (sends audio to Claude)</span><input id="recIn" type="text" autocomplete="off" placeholder="What dictation hears" value="${esc(e.dictText||'')}"></label><div class="ls-acts">${dictBtn('recIn')}<button type="button" class="btn small" data-pl="dcomp">Compare with the target</button></div>
+      ${e.dfb?`<p class="fb ${e.dok?'good':'bad'}" aria-live="polite">${e.dfb}</p>`:''}`:''}
+    <p class="muted small">${voiceText('Listen to the model and compare it with your recording.','There’s no Tamil voice here. Use the note above and listen back to your own recording.')} Your rating helps schedule the next review.</p>`},
+  foot:e=>footWrap('','',e.rated?`<span class="small">What went wrong?</span><div class="seg" role="group" aria-label="What went wrong?">${[['length','Length'],['retroflex','Retroflex'],['dental','Teeth/lips'],['puff','Puff of air']].map(([k,l])=>`<button type="button" data-pl="atag" data-k="${k}">${l}</button>`).join('')}<button type="button" data-pl="atag" data-k="">Skip</button></div>`
+    :`<div class="seg" role="group" aria-label="How did it sound?">${['Not yet','Close','Said it'].map((l,i)=>`<button type="button" data-pl="rate" data-v="${i}">${l}</button>`).join('')}</div>`),
+  click:(a,b,e)=>{
+    if(a==='rec'){toggleRecord(e);return true}
+    if(a==='reveal'){e.revealed=true;renderPlayer();return true}
+    if(a==='dcomp'){const heard=($('#recIn')||{}).value||'';e.dok=taKey(heard)===taKey(e.target);
+      e.dfb=e.dok?`Dictation heard ${esc(heard)} — that matches.`:`Dictation heard ${esc(heard||'nothing')}; the target is ${esc(e.target)}.`;noteSound(e,e.dok);renderPlayer();return true}
+    if(a==='rate'){const v=+b.dataset.v;noteSound(e,v===2);record(e,v===2);if(v===2){advance()}else{e.rated=true;renderPlayer()}return true}
+    if(a==='atag'){if(b.dataset.k)accAdd(b.dataset.k);advance();return true}
+  },
+  input:(ev,e)=>{if(ev.target.id==='recIn')e.dictText=ev.target.value},
+  onLeave:e=>{
+    stopRecording(true);
+    if(e.own){URL.revokeObjectURL(e.own);delete e.own}
+  }
+};
+SCREENS.shadow={graded:true,
+  body:e=>`<p class="ex-tag">Pronunciation · ${voiceText('Shadowing','Repetition')}</p><h2 class="ex-h">${voiceText('Speak with the voice','Say it aloud')}</h2>
+    <div class="ex-big"><span class="ex-big-ta" lang="ta">${esc(e.target)}</span><div class="ex-big-sub"><span>${esc(e.gloss||'')}</span></div></div>
+    <p class="muted">${voiceText('Play it slowly and speak along, a beat behind. Three passes, then once on your own.','Read it slowly three times, then look away and try it from memory.')}</p>
+    <div class="ls-acts"><button type="button" class="btn spk" data-say="${esc(e.target)}" data-slow="1">Slowly, and shadow</button></div>
+    <div class="sh-dots" role="group" aria-label="Shadowing passes">${[0,1,2].map(i=>`<button type="button" class="sh-d${i<(e.sh||0)?' on':''}" data-pl="shadowp" aria-label="Pass ${i+1}"></button>`).join('')}</div>`,
+  foot:e=>footWrap('','',`<div class="seg" role="group" aria-label="Solo attempt">${['Not yet','Close','Said it'].map((l,i)=>`<button type="button" data-pl="rate" data-v="${i}">${l}</button>`).join('')}</div>`),
+  click:(a,b,e)=>{
+    if(a==='shadowp'){e.sh=Math.min(3,(e.sh||0)+1);SFX.tap();renderPlayer();return true}
+    if(a==='rate'){const v=+b.dataset.v;noteSound(e,v===2);record(e,v===2);advance();return true}
+  }
+};
 SCREENS.breath={
   body:e=>{const P=BREATHS[prefs.breath]||BREATHS['46'];return `<p class="ex-tag">${ta('ஆசனம் · பிராணாயாமம்')} · Settle</p>
     <h2 class="ex-h">Sit easily upright, and breathe slowly</h2>
@@ -221,7 +378,7 @@ SCREENS.gather={
     <h3 class="s-h">The focus block</h3>${planListHTML(SES.plan)}`,
   foot:()=>footWrap('','',contBtn(`Begin focusing · ${SES.plan.lens.focus} min`)),
   input:ev=>{if(ev.target.id==='gTarget')SES.target=ev.target.value.trim()||SES.plan.target},
-  onLeave:()=>{SES.focusStart=Date.now();SES.focusEnd=SES.focusStart+SES.plan.lens.focus*60e3;SES.lastReflect=Date.now();clearInterval(tickT);tickT=setInterval(tick,1000)}
+  onContinue:()=>{SES.focusStart=Date.now();SES.focusEnd=SES.focusStart+SES.plan.lens.focus*60e3;SES.lastReflect=Date.now();clearInterval(tickT);tickT=setInterval(tick,1000)}
 };
 SCREENS.reflect={
   body:()=>`<p class="ex-tag">The second observer</p><h2 class="ex-h">Step aside and watch your own mind for a moment</h2>
@@ -230,20 +387,30 @@ SCREENS.reflect={
   foot:()=>footWrap('','',contBtn('Carry on'))
 };
 SCREENS.listen={
-  body:e=>{const K=e.K;return `<p class="ex-tag">${ta('சிரவணம்')} · Hear it${e.gap?' again':''}</p><h2 class="ex-h">Kural ${K.n}: listen, then say it with the voice</h2>
+  body:e=>{
+    const K=e.K;
+    return `<p class="ex-tag">${ta('சிரவணம்')} · ${voiceText('Listen','Read aloud')}</p>
+    <h2 class="ex-h">Kural ${K.n} · ${voiceText('Listen, then speak along','Read each line slowly')}</h2>
     ${kShow(K)}
-    <div class="ls-acts"><button type="button" class="btn spk" data-pl="lplay">${SPK} Listen${e.heard?` <span class="tnum muted">×${e.heard}</span>`:''}</button><button type="button" class="btn spk" data-pl="lslow">Slowly</button></div>
-    ${e.brief?'':`<div class="shadow"><p><b>Shadow it.</b> Play it, then say it aloud with the voice, a beat behind. Five or six times is enough; more stops helping.</p>
-      <div class="sh-dots" role="group" aria-label="Times you have said it">${[0,1,2,3,4,5].map(i=>`<button type="button" class="sh-d${i<(e.sh||0)?' on':''}" data-pl="shadow" aria-label="I said it (${i+1})"></button>`).join('')}</div>
-      <p class="muted small">Tap a dot each time you say it.</p></div>`}
-    ${speech?'':`<p class="note">This device has no Tamil voice here, so read it aloud slowly three times, following the reading guide.</p>`}`},
+    <div class="ls-acts spk"><button type="button" class="btn" data-pl="lplay">${SPK} Listen${e.heard?` <span class="tnum muted">×${e.heard}</span>`:''}</button><button type="button" class="btn" data-pl="lslow">Slowly</button></div>
+    ${e.brief?'':`<div class="shadow"><p>${voiceText('Speak along with the voice, a beat behind. Try five or six passes.','This device has no Tamil voice. Read the couplet aloud three times, pausing at the end of each line.')}</p>
+      <div class="sh-dots" role="group" aria-label="Times you have said it">${Array.from({length:6},(_,i)=>`<button type="button" class="sh-d${i<(e.sh||0)?' on':''}${i>2?' spk':''}" data-pl="shadow" data-i="${i}" aria-pressed="${i<(e.sh||0)}" aria-label="Pass ${i+1}"></button>`).join('')}</div>
+      <p class="muted small">Mark a dot for each pass.</p></div>`}`;
+  },
   foot:e=>footWrap('','',contBtn()),
   click:(a,b,e)=>{
     if(a==='lplay'||a==='lslow'){say(kText(e.K),a==='lslow');e.heard=(e.heard||0)+1;renderPlayer();return true}
-    if(a==='shadow'){e.sh=Math.min(6,(e.sh||0)+1);SFX.tap();renderPlayer();return true}
+    if(a==='shadow'){const n=+b.dataset.i+1;e.sh=e.sh===n?n-1:n;SFX.tap();renderPlayer();return true}
   },
-  onShow:e=>{kHeard(e.K.n);addStudied(e.pearl||e.gap);if(speech&&prefs.auto){e.heard=1;setTimeout(()=>{if(SES&&SES.queue[SES.i]===e)say(kText(e.K))},250)}}
+  onShow:e=>{
+    kHeard(e.K.n);addStudied(e.pearl||e.gap);
+    if(canListen()&&prefs.auto){
+      e.heard=1;
+      setTimeout(()=>{if(SES?.queue[SES.i]===e&&!SES.confirm&&!document.hidden&&canListen())say(kText(e.K))},250);
+    }
+  }
 };
+const hasGuess=e=>Object.values(e.g||{}).some(v=>v.trim());
 SCREENS.study={
   body:e=>{const L=e.L,f=e.fade,open=f==='full'||e.open,g=e.g||{};
     return `<p class="ex-tag">Worked example · ${esc(fadeLabel(f))}</p><h2 class="ex-h">${esc(L.theme)}</h2>
@@ -254,15 +421,31 @@ SCREENS.study={
       return `<div class="wk-w"><div class="w-left"><span class="w-ta" lang="ta">${esc(w.t)}</span>${prefs.tr==='off'?'':`<span class="w-tr tr">${esc(tr(w.t))}</span>`}</div><div class="w-right">${hide
         ?`<label class="sr" for="wg${i}">Your guess for ${esc(w.t)}</label><input id="wg${i}" class="wk-guess" data-wi="${i}" placeholder="Your guess" autocomplete="off" value="${esc(g[i]||'')}">`
         :`<p class="w-g">${esc(w.g)}</p>${g[i]?`<p class="wk-yours">You guessed: ${esc(g[i])}</p>`:''}<p class="w-n">${esc(w.n)}</p>${w.m?`<p class="w-m"><span class="label">Today</span>${ta(w.m)}</p>`:''}`}</div></div>`}).join('')}</div>
-    ${open?`<div class="wk-mean"><span class="label">Meaning</span><p>${esc(L.en)}</p><p class="ta-prose" lang="ta">${esc(L.ta)}</p></div>
+    ${open?`<div class="wk-mean"><span class="label">Meaning</span>${prefs.taOnly?'':`<p>${esc(L.en)}</p>`}<p class="ta-prose" lang="ta">${esc(L.ta)}</p></div>
       <div class="wk-gram"><h3>${esc(L.gram.t)}</h3><p>${esc(L.gram.b)}</p></div>
       <label class="fld"><span>Explain it to yourself: in a sentence, which word carries the main idea, and why?</span><textarea id="seIn" rows="2" placeholder="Saying it in your own words is what makes a worked example stick.">${esc(e.se||'')}</textarea></label>`:''}`},
-  foot:e=>footWrap('','',e.fade==='full'||e.open?contBtn():`<button type="button" class="btn primary big" data-pl="wopen">Check my guesses</button>`),
+  foot:e=>footWrap('','',e.fade==='full'||e.open?contBtn():`<button type="button" class="btn primary big" data-pl="wopen"${hasGuess(e)?'':' disabled'}>Check my guesses</button>`),
   click:(a,b,e)=>{if(a==='wopen'){e.open=true;renderPlayer();return true}},
-  input:(ev,e)=>{const i=ev.target.dataset.wi;if(i!=null){e.g=e.g||{};e.g[i]=ev.target.value}if(ev.target.id==='seIn')e.se=ev.target.value}
+  input:(ev,e)=>{
+    const i=ev.target.dataset.wi;
+    if(i!=null){
+      e.g=e.g||{};e.g[i]=ev.target.value;
+      $('#player [data-pl="wopen"]').disabled=!hasGuess(e);
+    }
+    if(ev.target.id==='seIn')e.se=ev.target.value;
+  }
 };
 SCREENS.sstudy={
-  body:e=>{const L=SOUND_LESSONS.find(x=>x.id===e.id);return `<p class="ex-tag">Stage 1 · Sound · ${ta(L.ta)}</p><h2 class="ex-h">${esc(L.title)}</h2>${soundStudyHTML(e.id)}`},
+  body:e=>{const L=SOUND_LESSONS.find(x=>x.id===e.id);return `<p class="ex-tag">Stage 1 · Sound · ${ta(L.ta)}</p><h2 class="ex-h">${esc(L.title)}</h2>${soundStudyHTML(e.id,e.letter)}`},
+  click:(a,b,e)=>{
+    if(a!=='sound')return;
+    e.letter=b.dataset.say;
+    for(const tile of $$('#player [data-pl="sound"]'))tile.setAttribute('aria-pressed',String(b===tile));
+    const example=$('#soundExample');
+    example.innerHTML=soundExample(e.letter);
+    example.scrollIntoView({block:'nearest'});
+    return true;
+  },
   foot:()=>footWrap('','',contBtn()),
   onShow:e=>addStudied(e.pearl||e.gap)
 };
@@ -276,32 +459,40 @@ SCREENS.pstudy={
   onShow:e=>{if(e.pearl||e.gap)addStudied(e.pearl||e.gap)}
 };
 SCREENS.attempt={
-  body:e=>{const K=e.K;return `<p class="ex-tag">${ta('மனனம்')} · Try first</p><h2 class="ex-h">What do you think Kural ${K.n} says?</h2>
-    ${kShow(K,1)}
-    ${e.open?`<div class="att-mine"><span class="label">Your reading</span><p>${e.text?esc(e.text):'<em>You looked first.</em>'}</p></div>
-      <figure class="kpope"><blockquote><p>${esc(K.pope[0])}<br>${esc(K.pope[1])}</p></blockquote><figcaption>G. U. Pope, 1886</figcaption></figure>
-      ${K.prose?`<figure class="kprose"><blockquote><p>${esc(K.prose)}</p></blockquote><figcaption>${proseBy(K.n)}</figcaption></figure>`:''}
-      <div class="att-rate" role="group" aria-label="How close were you?"><span class="small">How close were you?</span>${['Close','Partly','Far off'].map((l,i)=>`<button type="button" class="chip-btn" data-pl="arate" data-v="${i}" aria-pressed="${e.rate===i}">${l}</button>`).join('')}</div>
-      ${aiOn()&&e.text?`<div class="att-ai"><button type="button" class="btn small" data-pl="critique">Ask Claude to question my reading</button><div class="answer" id="critOut" hidden></div></div>`:''}`
-    :`<label class="fld"><span>Any words you recognise, or a guess at the whole. Tamil or English.</span><textarea id="attIn" rows="3" placeholder="It seems to be about…">${esc(e.text||'')}</textarea></label>
-      <p class="muted small">Guessing before you look makes the meaning stick, even when the guess is wrong.</p>`}`},
-  foot:e=>footWrap('','',e.open?contBtn():`<button type="button" class="btn ghost" data-pl="alook">Show me first</button><button type="button" class="btn primary big" data-pl="ashow"${(e.text||'').trim().length<2?' disabled':''}>Check my reading</button>`),
+  body:e=>{
+    const K=e.K;
+    const head=`<p class="ex-tag">${ta('மனனம்')} · Try first</p><h2 class="ex-h">What do you think Kural ${K.n} says?</h2>${kShow(K,1)}`;
+    if(!e.open)return head+`<label class="fld"><span>${prefs.taOnly?'Explain the couplet in your own Tamil.':'Write any words you recognise, or a guess at the whole, in Tamil or English.'}</span>
+      <textarea id="attIn" rows="3" placeholder="${prefs.taOnly?'இந்தக் குறள் சொல்வது…':'It seems to be about…'}">${esc(e.text||'')}</textarea></label>`;
+    const question=prefs.taOnly?'How clearly could you explain it?':'How close were you?';
+    const ratings=prefs.taOnly?['Clearly','Partly','Unsure']:['Close','Partly','Far off'];
+    return head+`<div class="att-mine"><span class="label">Your reading</span><p>${e.text?esc(e.text):'<em>You looked first.</em>'}</p></div>
+      ${translationHTML(K)}
+      <div class="att-rate" role="group" aria-label="${question}"><span class="small">${question}</span>${ratings.map((l,i)=>`<button type="button" class="chip-btn" data-pl="arate" data-v="${i}" aria-pressed="${e.rate===i}">${l}</button>`).join('')}</div>
+      ${aiOn()&&e.text?`<div class="att-ai"><button type="button" class="btn small" data-pl="critique">Ask Claude to question my reading</button><div class="answer" id="critOut" hidden></div></div>`:''}`;
+  },
+  foot:e=>footWrap('','',e.open?contBtn():`<button type="button" class="btn ghost" data-pl="${prefs.taOnly?'continue':'alook'}">${prefs.taOnly?'Skip':'Show me first'}</button><button type="button" class="btn primary big" data-pl="ashow"${(e.text||'').trim()?'':' disabled'}>${prefs.taOnly?'Save my reading':'Check my reading'}</button>`),
   click:(a,b,e)=>{
-    if(a==='ashow'||a==='alook'){if(a==='alook')e.text='';e.open=true;saveAttempt(e.K.n,e.text||'');renderPlayer();return true}
+    if(a==='ashow'||a==='alook'){
+      if(a==='alook')e.text='';
+      e.open=true;
+      if(e.text||!getAttempt(e.K.n))saveAttempt(e.K.n,e.text||'');
+      renderPlayer();return true;
+    }
     if(a==='arate'){e.rate=+b.dataset.v;renderPlayer();return true}
     if(a==='critique'){aiInto($('#critOut'),critiquePrompt(e.K,e.text));return true}
   },
-  input:(ev,e)=>{if(ev.target.id==='attIn'){e.text=ev.target.value;const b=$('#player [data-pl="ashow"]');if(b)b.disabled=e.text.trim().length<2}},
+  input:(ev,e)=>{if(ev.target.id==='attIn'){e.text=ev.target.value;const b=$('#player [data-pl="ashow"]');if(b)b.disabled=!e.text.trim()}},
   onShow:e=>addStudied({kind:'kural',n:e.K.n})
 };
 SCREENS.collect={
   body:e=>{const K=e.K,f=kFreq(),fs=e.L?e.L.words.filter(w=>!isAffix(w)).map(w=>({w:w.t,g:w.g})):[...new Set(K.cirs.map(foot))].map(w=>({w,g:''})),sel=e.sel||{};
     return `<p class="ex-tag">Gather the words worth keeping</p><h2 class="ex-h">Which words of Kural ${K.n} will you keep?</h2>
-    <p class="muted">Choose up to three. ${e.L?'Their glosses are filled in from the lesson; put them in your own words if you like.':'Write what each means in your own words, from your guess and the translation.'} Words that recur in the Kural are worth the most.</p>
+    <p class="muted">Choose up to three. ${e.L?'Edit the meanings from the lesson to make them your own.':'Write what each word means to you.'} You can finish these later in Words.</p>
     <div class="col-feet">${fs.map(({w,g})=>{const k=foot(w),has=state.wd['w:'+k]&&!state.wd['w:'+k].x,on=sel[k]!=null,n=f.get(k)||0;
       return `<button type="button" class="cf${on?' on':''}${has?' has':''}" data-pl="cf" data-w="${esc(k)}" data-g="${esc(g)}" aria-pressed="${on}"${has?' disabled':''}><span lang="ta">${esc(k)}</span>${has?'<small>in your words</small>':n>1?`<small>${n}× in the Kural</small>`:''}</button>`}).join('')}</div>
     ${Object.keys(sel).map(w=>`<label class="fld"><span><span lang="ta">${esc(w)}</span> means</span><input data-cg="${esc(w)}" value="${esc(sel[w])}" placeholder="In your own words" autocomplete="off"></label>`).join('')}
-    <details class="col-ref"><summary>See the meaning again</summary><p class="kcard-pope">${esc(K.pope.join(' '))}</p>${K.prose?`<p class="muted small">${esc(K.prose)}</p>`:''}</details>`},
+    ${prefs.taOnly?'':`<details class="col-ref"><summary>See the meaning again</summary>${translationHTML(K)}</details>`}`},
   foot:e=>footWrap('','',contBtn(Object.keys(e.sel||{}).length?'Keep these':'Skip')),
   click:(a,b,e)=>{if(a==='cf'){const w=b.dataset.w;e.sel=e.sel||{};if(e.sel[w]!=null)delete e.sel[w];else if(Object.keys(e.sel).length<3)e.sel[w]=b.dataset.g||'';SFX.tap();renderPlayer();return true}},
   input:(ev,e)=>{const w=ev.target.dataset.cg;if(w!=null)e.sel[w]=ev.target.value},
@@ -312,7 +503,7 @@ SCREENS.explain={
     <p class="muted">Write what it says and why it matters, as you would tell it. Tamil if you can; where a word is missing, say it another way in Tamil before you reach for English. Use one of its words if you can.</p>
     ${kShow(K,1)}
     <label class="sr" for="exIn">Your explanation</label><textarea id="exIn" class="ex-type" rows="5" placeholder="இந்தக் குறள் சொல்வது…">${esc(e.text||'')}</textarea>${dictBtn('exIn')}
-    ${aiOn()?`<div class="att-ai"><button type="button" class="btn small" data-pl="prompts"${(e.text||'').trim().length<15?' disabled':''}>Ask Claude for prompts, not answers</button><div class="answer" id="promptOut" hidden></div><p class="muted small">Claude will point at what to fix and let you fix it yourself. Then revise your text above.</p></div>`:`<details class="col-ref"><summary>Compare with the translation</summary><p class="kcard-pope">${esc(K.pope.join(' '))}</p></details>`}`},
+    ${aiOn()?`<div class="att-ai"><button type="button" class="btn small" data-pl="prompts"${(e.text||'').trim().length<15?' disabled':''}>Ask Claude for prompts</button><div class="answer" id="promptOut" hidden></div><p class="muted small">Use the prompts to revise your explanation above.</p></div>`:prefs.taOnly?'':`<details class="col-ref"><summary>Compare with the translation</summary><p class="kcard-pope">${esc(K.pope.join(' '))}</p></details>`}`},
   foot:()=>footWrap('','',contBtn('Done')),
   click:(a,b,e)=>{if(a==='prompts'){aiInto($('#promptOut'),outputPrompt(kuralAt(e.n),e.text));return true}},
   input:(ev,e)=>{if(ev.target.id==='exIn'){e.text=ev.target.value;const b=$('#player [data-pl="prompts"]');if(b)b.disabled=e.text.trim().length<15}}
@@ -323,7 +514,7 @@ function outputPrompt(K,text){
 The learner is explaining Kural ${K.n} in their own words, as output practice.
 Kural: ${K.lines.map(l=>l.join(' ')).join(' / ')}
 Meaning (G. U. Pope): ${K.pope.join(' ')}
-Their text: """${text}"""
+Their text: """${cleanLearner(text)}"""
 
 In under 120 words: for up to two problems, in their Tamil or in their understanding, give a clue (an elicitation, a question, or a note such as "check the ending of …") and ask them to fix it themselves. Never write the corrected sentence. Where they used English, invite them to say that idea another way in simple Tamil. Close with one short line of encouragement. Write every Tamil word in Tamil script with a romanized reading in parentheses. No headings.`;
 }
@@ -360,7 +551,7 @@ SCREENS.read={
   body:e=>{const C=chapterAt(e.c),unk=e.unk||{},op=e.op||{};return `<p class="ex-tag">${ta('சிரவணம்')} · Read for meaning</p><h2 class="ex-h">Chapter ${e.c}, <span lang="ta">${esc(C.ta)}</span>, straight through</h2>
     <p class="muted">Read for the sense, in Tamil, without stopping to translate. Tap any foot you do not know: it goes to your words, to gloss later.</p>
     <div class="actions"><button type="button" class="btn spk" data-pl="rplay">${SPK} Hear the chapter</button></div>
-    <div class="rd">${chKurals(e.c).map((n,i)=>{const K=kuralAt(n);return `<div class="rd-k${e.cur===i?' cur':''}" id="rd${i}"><span class="rd-n tnum">${n}</span><div><p class="rd-ta" lang="ta">${K.lines.map(l=>l.map(c=>`<button type="button" class="rd-f${unk[foot(c)]?' unk':''}" data-pl="unk" data-c="${esc(foot(c))}" data-n="${n}">${esc(c)}</button>`).join(' ')).join('<br>')}</p>${prefs.taOnly?'':op[n]?`<p class="rd-en">${esc(K.pope.join(' '))}</p>`:`<button type="button" class="linkbtn small" data-pl="ropen" data-n="${n}">Meaning</button>`}</div></div>`}).join('')}</div>`},
+    <div class="rd">${chKurals(e.c).map((n,i)=>{const K=kuralAt(n);return `<div class="rd-k${e.cur===i?' cur':''}" id="rd${i}"><span class="rd-n tnum">${n}</span><div><p class="rd-ta" lang="ta">${K.lines.map(l=>l.map(c=>`<button type="button" class="rd-f${unk[foot(c)]?' unk':''}" aria-pressed="${!!unk[foot(c)]}" data-pl="unk" data-c="${esc(foot(c))}" data-n="${n}">${esc(c)}</button>`).join(' ')).join('<br>')}</p>${prefs.taOnly?'':op[n]?`<p class="rd-en">${esc(K.pope.join(' '))}</p>`:`<button type="button" class="linkbtn small" data-pl="ropen" data-n="${n}">Meaning</button>`}</div></div>`}).join('')}</div>`},
   foot:e=>footWrap('',Object.keys(e.unk||{}).length?`<span class="small">${Object.keys(e.unk).length} to gloss later</span>`:'',contBtn('Done reading')),
   click:(a,b,e)=>{
     if(a==='unk'){e.unk=e.unk||{};const c=b.dataset.c;if(e.unk[c])delete e.unk[c];else e.unk[c]=+b.dataset.n;b.classList.toggle('unk',!!e.unk[c]);const fb=$('#player .pl-fb');if(fb)fb.innerHTML=Object.keys(e.unk).length?`<span class="small">${Object.keys(e.unk).length} to gloss later</span>`:'';return true}
@@ -388,13 +579,13 @@ SCREENS.teach={
   },
   input:(ev,e)=>{if(ev.target.id==='tbK')e.k=ev.target.value;if(ev.target.id==='tbE')e.x=ev.target.value},
   onLeave:e=>{if(!e.open)return;const isK=e.it.kind==='kural'||e.it.kind==='worked';SES.teachRes=SES.teachRes||[];
-    SES.teachRes.push({it:e.it,sim:e.sim,rate:e.rate,gap:e.rate!==0||(isK&&e.sim<0.9)})}
+    SES.teachRes.push({it:e.it,sim:e.sim,rate:e.rate,gap:e.rate!==0||(isK&&(e.k||'').trim()!==''&&e.sim<0.9)})}
 };
 SCREENS.rest={
   body:e=>`<div class="rest"><p class="ex-tag">${ta('வைராக்கியம்')} · Let go</p><h2 class="ex-h">${e.done?'Rest complete':'Stop here, even mid-thought'}</h2>
     <p class="muted">${e.done?'Today\'s work has had its quiet time to settle.':`For ${e.min} minutes take in nothing: eyes closed, or looking out of a window, or a slow walk. No phone, no feeds, no podcasts. This quiet is when today's work settles into memory, and when a stuck problem often comes loose.`}</p>
     <div class="rest-t tnum" id="restT" role="timer">${e.done?ICON.check:fmtTime(e.min*60)}</div></div>`,
-  foot:e=>footWrap('','',e.done?contBtn('Finish'):`<button type="button" class="btn ghost" data-pl="continue">End the rest early</button>`),
+  foot:e=>footWrap('','',e.done?contBtn('Finish'):SES&&SES.kind==='study'?`<button type="button" class="btn ghost" data-pl="continue">Skip the rest</button>`:`<button type="button" class="btn ghost" data-pl="continue" disabled>Resting…</button>`),
   onShow:e=>{stopSay();clearInterval(tickT);const t0=Date.now(),total=e.min*60;e.done=false;SFX.bell();
     clearInterval(restT);restT=setInterval(()=>{if(!SES||SES.queue[SES.i]!==e){clearInterval(restT);return}const left=Math.round(total-(Date.now()-t0)/1000),x=$('#restT');
       if(left<=0){clearInterval(restT);e.done=true;SFX.bell();renderPlayer();return}if(x)x.textContent=fmtTime(left)},1000)},
@@ -408,10 +599,12 @@ function strandBarsHTML(o,cap){
     <p class="sb-note muted small">The line marks an even quarter each, the balance the method aims for over a week.</p></figure>`;
 }
 SCREENS.summary={
-  body:()=>{const R=SES,mins=Math.round((R.kind==='sitting'?(R.focusSecs||0):(Date.now()-R.start)/1000)/60),gs=gaps(),P=R.pearlDone;
+  body:()=>{const R=SES,mins=Math.round(R.focusSecs/60),gs=gaps(),P=R.pearlDone;
     return `<div class="sum">${kolamSVG()}<h2 class="end-h">${R.kind==='sitting'?'Sitting complete':'Done'}</h2><p class="end-ta" lang="ta">${R.kind==='sitting'?'அமர்வு நிறைந்தது':'நிறைவு'}</p>
     <div class="sum-stats"><div><b class="tnum">${mins}</b><span>minutes of focus</span></div><div><b class="tnum">${R.ok}</b><span>answers right</span></div>${R.kind==='sitting'?`<div><b class="tnum">${R.w}</b><span>returns to the target</span></div>`:''}</div>
     ${P?`<p class="sum-p">${ICON.pearl} <span>Finished: <b>${esc(pearlInfo(P).title)}</b></span></p>`:''}
+    ${R.pendingPearl?`<p class="sum-p">You reached the end of the focus block. Pick up ${esc(pearlInfo(R.pendingPearl).title)} next time.</p>`:''}
+    ${R.pearlFailed?`<p class="sum-p">${ICON.lock} <span>Not finished yet: <b>${esc(pearlInfo(R.pearlFailed).title)}</b> — some answers still need work, so it stays on your path for next time.</span></p>`:''}
     ${R.kind==='sitting'&&R.w?`<p class="muted small">Every return from a wandering mind is a repetition of the real exercise.</p>`:''}
     ${strandBarsHTML(R.str,'This sitting by strand')}
     ${R.kind==='sitting'?(gs.length?`<div class="sum-gaps"><p class="eyebrow">Next sitting opens with</p><ul>${gs.map(g=>`<li>${esc(g.kind==='kural'||g.kind==='worked'?`Kural ${g.n}`:pearlInfo(g).title)}</li>`).join('')}</ul></div>`:`<p class="muted small">The teach-back found no gaps.</p>`):''}</div>`},
@@ -437,17 +630,17 @@ function startAudit(){
 SCREENS.aintro={
   body:()=>`<p class="ex-tag">Assimilation audit</p><h2 class="ex-h">Prove it to yourself, without help</h2>
     <p>Every four to six weeks the method asks for an honest, unaided check, so fluent-feeling review cannot fool you. Three parts, about fifteen minutes, closed book, and no Claude:</p>
-    <ol class="aud-list"><li><b>Recall.</b> Write or say a few of your kurals from their meaning alone.</li><li><b>An unseen chapter.</b> Read a chapter you have never studied and mark every foot you do not know.</li><li><b>Explain.</b> Explain one kural for up to five minutes, in Tamil as far as you can.</li></ol>
+    <ol class="aud-list"><li><b>Recall.</b> Write a few of your kurals from ${prefs.taOnly?'their number and chapter':'their meaning'}.</li><li><b>An unseen chapter.</b> Read a chapter you have never studied and mark every foot you do not know.</li><li><b>Explain.</b> Explain one kural for up to five minutes, in Tamil as far as you can.</li></ol>
     <p class="muted small">If it shows gaps, new material pauses for a week while you reinforce what you have. You can lift that pause yourself.</p>`,
   foot:()=>footWrap('','',contBtn('Begin'))
 };
 SCREENS.aread={
   body:e=>{const C=chapterAt(e.c),unk=e.unk||{};let n=0;return `<p class="ex-tag">Audit · part 2</p><h2 class="ex-h">An unseen chapter: ${e.c}, <span lang="ta">${esc(C.ta)}</span></h2>
     <p class="muted">Read it in Tamil. Tap every foot you could not explain. Be strict: the count is only for you.</p>
-    <div class="rd">${chKurals(e.c).map(k=>{const K=kuralAt(k);return `<div class="rd-k"><span class="rd-n tnum">${k}</span><p class="rd-ta" lang="ta">${K.lines.map(l=>l.map(c=>{n++;return `<button type="button" class="rd-f${unk[n]?' unk':''}" data-pl="aunk" data-i="${n}">${esc(c)}</button>`}).join(' ')).join('<br>')}</p></div>`}).join('')}</div>`},
+    <div class="rd">${chKurals(e.c).map(k=>{const K=kuralAt(k);return `<div class="rd-k"><span class="rd-n tnum">${k}</span><p class="rd-ta" lang="ta">${K.lines.map(l=>l.map(c=>{n++;return `<button type="button" class="rd-f${unk[n]?' unk':''}" aria-pressed="${!!unk[n]}" data-pl="aunk" data-i="${n}">${esc(c)}</button>`}).join(' ')).join('<br>')}</p></div>`}).join('')}</div>`},
   foot:e=>footWrap('',`<span class="small tnum" id="aunkN">${Object.keys(e.unk||{}).length} unknown</span>`,contBtn('Done')),
   click:(a,b,e)=>{if(a==='aunk'){e.unk=e.unk||{};const i=b.dataset.i;if(e.unk[i])delete e.unk[i];else e.unk[i]=1;b.classList.toggle('unk',!!e.unk[i]);const x=$('#aunkN');if(x)x.textContent=`${Object.keys(e.unk).length} unknown`;return true}},
-  onLeave:e=>{const tot=chKurals(e.c).reduce((a,n)=>a+kuralAt(n).cirs.length,0);SES.acov=1-Object.keys(e.unk||{}).length/tot;SES.ach=e.c}
+  onLeave:e=>{const tot=chKurals(e.c).reduce((a,n)=>a+(kuralAt(n).seers||kuralAt(n).cirs).length,0);SES.acov=1-Object.keys(e.unk||{}).length/tot;SES.ach=e.c}
 };
 SCREENS.aexplain={
   body:e=>{const K=kuralAt(e.n);return `<p class="ex-tag">Audit · part 3</p><h2 class="ex-h">Explain Kural ${K.n}, without notes</h2>
@@ -465,7 +658,7 @@ SCREENS.aexplain={
 };
 SCREENS.aresult={
   body:()=>{const R=SES,sc=R.ascore,rec=sc.length?sc.reduce((a,x)=>a+x.s,0)/sc.length:0,cov=R.acov==null?null:R.acov,r=R.ar||{};
-    const pass=rec>=0.8&&r.flow===0&&r.l1!==2;
+    const pass=rec>=0.8&&(cov==null||cov>=0.95)&&r.flow===0&&r.l1!==2;
     if(!R.saved){R.saved=1;const id='a'+Date.now();state.aud[id]={t:Date.now(),pass,recall:Math.round(rec*100),cov:cov==null?null:Math.round(cov*1000)/10,ch:R.ach||0,flow:r.flow,l1:r.l1,fix:r.fix};persist()}
     return `<div class="sum"><h2 class="end-h">${pass?'Audit passed':'The audit found gaps'}</h2>
     <div class="aud-res">

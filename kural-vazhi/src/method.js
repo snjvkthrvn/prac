@@ -10,13 +10,19 @@ const kAssim=n=>kp(n)>=3&&(kOf(n).b||0)>=5;
 const kStage=n=>kAssim(n)?4:kp(n);
 function kSet(n,o){state.kr[n]=Object.assign({},kOf(n),o,{t:Date.now()})}
 function kHeard(n){if(kp(n)<1)kSet(n,{p:1})}
-// a recall of a kural: right every time → its next review moves further out; a slip → back soon
+// a recall of a kural: right every time → its next review moves further out; a slip → back soon.
+// Lifecycle: Heard (p1) --initial study--> Tested (p2, first spaced recall tomorrow)
+//   --spaced recalls--> Internalising (p3); assimilated after five spaced recalls (b>=5),
+//   the gaps between recalls running 1, 2, 4, 8, 16 days.
 function kReview(n,ok){
   const o=kOf(n),now=Date.now();let b=o.b||0;
-  if(ok){b=Math.min(8,b+1);kSet(n,{p:3,b,d:now+IVL[b]*DAY,r:(o.r||0)+1})}
-  else kSet(n,{p:Math.max(2,o.p||0),b:Math.max(0,b-2),d:now+10*60e3});
+  if(ok&&(o.p||0)<2){kSet(n,{p:2,b:0,d:now+DAY});return}
+  // Re-reading a known kural is welcome practice, but it isn't a spaced recall.
+  if(ok&&o.d>now)return;
+  if(ok){b=Math.min(8,b+1);kSet(n,{p:3,b,d:now+IVL[Math.min(8,b+1)]*DAY,r:(o.r||0)+1})}
+  else kSet(n,{p:o.p||0,b:Math.max(0,b-2),d:now+10*60e3});
 }
-function kDue(){const now=Date.now(),out=[];for(const k in state.kr){const o=state.kr[k];if(o&&o.p>=2&&(o.d||0)<=now)out.push(+k)}return out.sort((a,b)=>(state.kr[a].d||0)-(state.kr[b].d||0))}
+function kDue(){const now=Date.now(),out=[];for(const k in state.kr){const o=state.kr[k];if(o&&((o.p>=2)||(o.p===1&&o.d))&&(o.d||0)<=now)out.push(+k)}return out.sort((a,b)=>(state.kr[a].d||0)-(state.kr[b].d||0))}
 function kCount(){const c=[0,0,0,0,0];for(const k in state.kr){const s=kStage(+k);if(s)c[s]++}return c}
 const kKnown=()=>Object.keys(state.kr).map(Number).filter(n=>kp(n)>=3);
 
@@ -32,6 +38,21 @@ function wdAdd(ta,g,n,extra){
 }
 function wdReview(id,ok){const o=state.wd[id];if(!o)return;const now=Date.now();let b=o.b||0;if(ok){b=Math.min(8,b+1);Object.assign(o,{b,d:now+IVL[b]*DAY})}else Object.assign(o,{b:Math.max(0,b-2),d:now+10*60e3});o.t=now}
 function wdRemove(id){const o=state.wd[id];if(o){o.x=1;o.t=Date.now();persist()}}
+
+/* pronunciation: one spaced box per target sound, fed by self-ratings in the lab */
+function soundReview(id,ok){const now=Date.now();const o=state.snd[id]||(state.snd[id]={b:0,d:now});let b=o.b||0;
+  if(ok&&o.d>now)return;
+  if(ok){b=Math.min(8,b+1);Object.assign(o,{b,d:now+IVL[b]*DAY})}else Object.assign(o,{b:Math.max(0,b-2),d:now+10*60e3});o.t=now;persist()}
+const soundDue=()=>Object.keys(state.snd||{}).filter(id=>(state.snd[id].d||0)<=Date.now());
+function nextDueAt(includeSounds=false){
+  const now=Date.now();let next=Infinity;
+  const consider=o=>{if(o?.d>now&&o.d<next)next=o.d};
+  for(const o of Object.values(state.kr))if(o?.p>=1)consider(o);
+  for(const o of Object.values(state.wd))if(o?.g&&!o.x)consider(o);
+  if(includeSounds)Object.values(state.snd).forEach(consider);
+  return next;
+}
+function accAdd(tag){const o=state.acc[tag]||(state.acc[tag]={n:0});o.n++;o.t=Date.now();persist()}
 
 /* ───────────── the commonest building blocks of the Kural ─────────────
    The Kural has 6,332 different feet in 9,316, and most of them occur once, so learning feet by frequency
@@ -55,10 +76,10 @@ const PATTERNS=[
   ex:[['கேட்பினும்',423,'even if one hears'],['ஆயினும்',144,'even if it is'],['செயினும்',104,'even if one does']],forms:['கேட்பினும்','ஆயினும்','செயினும்','தெனினும்','எனினும்','பெறினும்']},
  {id:'cause',l:2,form:'-ஆல் · -ஆன்',name:'By, because of',gist:'means or cause: “by, because of”',
   body:'-ஆல், and in the Kural often -ஆன், marks the means or the cause: தெய்வத்தான் “by fate”; பயத்தலான் “because they yield”; வேற்றுமையான் “because of the difference”.',
-  ex:[['தெய்வத்தான்',619,'by fate'],['பயத்தலான்',202,'because they yield'],['வேற்றுமை யான்',972,'because of the difference']],forms:['தெய்வத்தான்','பயத்தலான்','அதனான்','அதனால்','யான்']},
+  ex:[['தெய்வத்தான்',619,'by fate'],['பயத்தலான்',202,'because they yield'],['தரலான்',131,'because it gives']],forms:['தெய்வத்தான்','பயத்தலான்','அதனான்','அதனால்','தரலான்']},
  {id:'fut',l:3,form:'-உம் on a verb',name:'Will, does',gist:'what happens: “will …, does …”',
   body:'On a verb, -உம் says what happens, always or in time: தா “give” becomes தரும் “gives, will give”; கெடு becomes கெடும் “comes to ruin”. These are among the commonest feet in the whole Kural.',
-  ex:[['தரும்',619,'will give'],['தாங்கும்',151,'bears, holds up'],['கெடும்',109,'comes to ruin'],['விடும்',28,'leaves, gives up']],forms:['தரும்','கெடும்','விடும்','வரும்','செய்யும்','நிற்கும்','பயக்கும்','நகும்','தாங்கும்','அஞ்சும்','போலும்']},
+  ex:[['தரும்',619,'will give'],['தாங்கும்',151,'bears, holds up'],['கெடும்',109,'comes to ruin'],['விடும்',28,'leaves, gives up']],forms:['தரும்','கெடும்','விடும்','வரும்','செய்யும்','நிற்கும்','பயக்கும்','நகும்','தாங்கும்','அஞ்சும்']},
  {id:'pass',l:3,form:'படும்',name:'Is done',gist:'the passive: “is to be …”',
   body:'A verb in its -அ form with படும் makes the passive, often with the force of “must be”: அஞ்ச “to fear” + படும் gives அஞ்சப் படும் “is to be feared”. The metre usually puts படும் in a foot of its own, which makes it the single commonest foot in the Kural.',
   ex:[['படும்',202,'is (to be): அஞ்சப் படும், is to be feared']],forms:['படும்']},
@@ -115,10 +136,15 @@ function patternCount(id){
   return PCOUNT[id]||0;
 }
 let KF=null;
+const firstKural=new Map();
 // how often each foot occurs in the Kural (punctuation stripped)
 function kFreq(){
   if(KF)return KF;KF=new Map();
-  for(let n=1;n<=K_N;n++)for(const c of kuralAt(n).cirs){const w=c.replace(/[^஀-௿]/g,'');if(w)KF.set(w,(KF.get(w)||0)+1)}
+  for(let n=1;n<=K_N;n++)for(const c of kuralAt(n).cirs){
+    const w=taKey(c);if(!w)continue;
+    if(!KF.has(w))firstKural.set(w,n);
+    KF.set(w,(KF.get(w)||0)+1);
+  }
   return KF;
 }
 
@@ -127,13 +153,13 @@ const STAGES=[
  {n:1,ta:'ஒலி',title:'Sound',lever:'Ear and voice first',
   why:'The method starts with the gross before the subtle: the ear and the voice before meaning. Learn the sounds of the script with words from the Kural, train your ear on the sounds Tamil keeps apart, and shadow your first kural.'},
  {n:2,ta:'உரை',title:'Worked kurals',lever:'Worked examples, then fading',
-  why:'A beginner learns best from fully worked examples. Twenty kurals are explained word by word. As you go, more of the explanation is held back until you have tried it yourself. Between them come the patterns that recur all through the Kural, one idea at a time.'},
+  why:'A beginner learns best from fully worked examples. Worked kurals are explained word by word. As you go, more of the explanation is held back until you have tried it yourself. Between them come the patterns that recur all through the Kural, one idea at a time.'},
  {n:3,ta:'முப்பால்',title:'The whole Kural',lever:'One chapter at a time',
   why:'Take up one chapter and give it your attention until it is yours: hear each kural, guess its meaning before you look, check, gather the words worth keeping, explain it in your own words, and let spaced recall do the rest. Then choose the next chapter.'},
  {n:4,ta:'நேர்ப்பொருள்',title:'Direct meaning',lever:'Drop the translation',
   why:'Once twenty kurals are in your long-term recall, start reading and explaining in Tamil alone, and spend a quarter of your time on fluency: known kurals only, faster, with no English in between.'}
 ];
-const S2_SEQ=[1,391,'p1',396,100,'p4',66,69,108,80,72,'p5',788,314,423,411,202,'p3',467,619,'p2',972,20,595,151,'p6']
+const S2_SEQ=[1,7,391,'p1',396,34,100,'p4',66,69,108,80,72,131,'p5',788,314,423,411,202,'p3',467,619,666,'p2',972,20,595,151,'p6']
   .map(x=>typeof x==='number'?{kind:'worked',n:x,id:'k'+x}:{kind:'pattern',id:x});
 const WORKED=S2_SEQ.filter(x=>x.kind==='worked').map(x=>x.n);
 // how much of a worked example is shown: the first six in full, then half the glosses, then none until you have tried
@@ -144,14 +170,19 @@ const s4Open=()=>kKnown().length>=20;
 function curStage(){return !s1Done()?1:!s2Done()?2:s4Open()?4:3}
 function skipStage(n,on){
   const ids=n===1?SOUND_LESSONS.map(s=>s.id):S2_SEQ.map(x=>x.id);
-  ids.forEach(id=>{if(on){if(!nodeDone(id))markNode(id,true,{skip:1})}else if((state.done[id]||{}).skip)markNode(id,false,{skip:0})});
+  const t=Date.now();
+  for(const id of ids){
+    if(on&&!nodeDone(id))state.done[id]={on:true,t,skip:1};
+    else if(!on&&state.done[id]?.skip)state.done[id]={on:false,t};
+  }
+  if(on&&ids.includes(state.pick.id))state.pick={t};
+  persist();
 }
 
 /* ───────────── the anchor chapter ───────────── */
 const ancCh=()=>(state.anc&&state.anc.c)||0;
 function setAnchor(c){state.anc={c:+c,t:Date.now()};persist()}
 const chTested=c=>chKurals(c).filter(n=>kp(n)>=2).length;
-const chKnown=c=>chKurals(c).filter(n=>kp(n)>=3).length;
 // feet you already know: those of kurals you have tested, and your words
 function knownFeet(){
   const s=new Set();
@@ -175,7 +206,7 @@ function suggestAnchors(k){
 function pearlDone(p){return !p||(p.kind==='kural'?kp(p.n)>=2:nodeDone(p.id))}
 function nextPearl(){
   if(auditHold())return null;
-  const pk=state.pick;if(pk&&pk.kind&&!pearlDone(pk))return pk;
+  const pk=state.pick;if(pk.kind&&(pk.repeat||!pearlDone(pk)))return pk;
   const s=SOUND_LESSONS.find(x=>!nodeDone(x.id));if(s)return{kind:'sound',id:s.id};
   const w=S2_SEQ.find(x=>!nodeDone(x.id));if(w)return w.kind==='worked'?{kind:'worked',n:w.n,id:w.id}:{kind:'pattern',id:w.id};
   let c=ancCh();if(!c||chTested(c)>=10){const s2=suggestAnchors(1)[0];c=s2?s2.c:0}
@@ -183,7 +214,11 @@ function nextPearl(){
   const n=chKurals(c).find(x=>kp(x)<2);
   return n?(BY_N[n]&&!nodeDone('k'+n)?{kind:'worked',n,id:'k'+n,c}:{kind:'kural',n,c}):null;
 }
-function pickPearl(p){state.pick=Object.assign({},p,{t:Date.now()});persist()}
+function pickPearl(p){
+  const t=Date.now();
+  state.pick=p?{...p,repeat:pearlDone(p),t}:{t};
+  persist();
+}
 function pearlInfo(p){
   if(!p)return null;
   if(p.kind==='sound'){const L=SOUND_LESSONS.find(x=>x.id===p.id);return{eyebrow:'Sound · '+L.ta,title:L.title,stage:1}}
@@ -198,8 +233,8 @@ const fadeLabel=f=>f==='full'?'fully worked':f==='half'?'half worked':'try first
 const STRANDS=[
  {k:'i',name:'Input',long:'Meaning-focused input',vk:'Shravana',ta:'சிரவணம்',d:'Hearing and reading kurals for their meaning.'},
  {k:'l',name:'Study',long:'Language-focused learning',vk:'Manana',ta:'மனனம்',d:'Sounds, words, patterns and recall.'},
- {k:'o',name:'Output',long:'Meaning-focused output',vk:'Generation',ta:'ஆக்கம்',d:'Explaining and teaching back in your own words.'},
- {k:'u',name:'Fluency',long:'Fluency development',vk:'Nididhyasana',ta:'நிதித்தியாசனம்',d:'Known kurals only, faster, with no new material.'}
+ {k:'o',name:'Output',long:'Meaning-focused output',vk:'Own words',ta:'ஆக்கம்',d:'Explaining and teaching back in your own words.'},
+ {k:'u',name:'Fluency',long:'Fluency development',vk:'Known only',ta:'நிதித்தியாசனம்',d:'Known kurals only, faster, with no new material.'}
 ];
 function weekLog(days){const o={f:0,i:0,l:0,o:0,u:0,n:0,w:0};for(let i=0;i<(days||7);i++){const d=new Date();d.setDate(d.getDate()-i);const x=logOn(dayKey(d));for(const k in o)o[k]+=x[k]||0}return o}
 // strands from most behind to most ahead of an even 25% each this week
@@ -207,9 +242,9 @@ function strandOrder(){const w=weekLog(7),t=STRANDS.reduce((a,s)=>a+w[s.k],0)||1
 
 /* ───────────── sittings ───────────── */
 const LENS={
- short:{label:'Short',breath:2,focus:15,teach:4,rest:5,d:'About 25 minutes, for keeping things fresh.'},
- std:{label:'Standard',breath:3,focus:30,teach:6,rest:10,d:'About 50 minutes.'},
- deep:{label:'Deep',breath:4,focus:62,teach:9,rest:13,d:'The full 90-minute session from the method.'}
+ short:{label:'Short',minutes:35,breath:2,focus:15,teach:5,rest:12},
+ std:{label:'Standard',minutes:55,breath:3,focus:30,teach:7,rest:12},
+ deep:{label:'Deep',minutes:90,breath:4,focus:62,teach:9,rest:13}
 };
 function planSitting(lenKey){
   const lens=LENS[lenKey]||LENS.std,items=[];
@@ -224,13 +259,13 @@ function planSitting(lenKey){
   const rc=readChapter();if(rc)rest.push({kind:'input',c:rc,strand:'i',est:6});
   const ord=strandOrder();rest.sort((a,b)=>ord.indexOf(a.strand)-ord.indexOf(b.strand));
   items.push(...rest);
-  let t=0;items.forEach(it=>{it.fits=t<lens.focus;t+=it.est});
+  let t=0;items.forEach(it=>{it.fits=t+it.est<=lens.focus;t+=it.est});
   return{lenKey,lens,items,pearl:P,target:targetText(P,items)};
 }
 // a chapter to read straight through: the anchor once you have met some of it, else one you have studied
 function readChapter(){
   const c=ancCh();if(c&&chTested(c)>=2)return c;
-  const cs=[];for(let k=1;k<=K_CH;k++)if(chTested(k)>=3)cs.push(k);
+  const cs=[];for(let k=1;k<=K_CH;k++)if(chTested(k)>=1)cs.push(k);
   return cs.length?pick(cs):(c&&chTested(c)?c:0);
 }
 function targetText(P,items){

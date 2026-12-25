@@ -1,0 +1,3 @@
+{
+  "_about": "Superseded: SEER_OVERRIDES in src/library.js is generated, not hand-copied. Run tools/kural_seer.py, which scans the roughly 10 kurals whose space-split token count is not 7 with uraikal's traditional alakidu (Zhagaram Labs, Apache License 2.0) and verifies exactly 7 seers with no check_kural problems. This file is kept only as a pointer."
+}
