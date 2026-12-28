@@ -12,7 +12,7 @@ SRC = HERE / "src"
 JS_ORDER = [
     "tamil.js", "mantiram-data.js", "mantirams.js", "core.js", "method.js",
     "sounds.js", "letters.js", "library.js", "mantiram-page.js",
-    "player.js", "sitting.js", "app.js",
+    "player.js", "sitting.js", "progress.js", "app.js",
 ]
 CSS_ORDER = ["fonts.css", "style.css", "app.css"]
 

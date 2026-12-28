@@ -10,9 +10,15 @@ const kAssim=n=>kp(n)>=3&&(kOf(n).b||0)>=5;
 const kStage=n=>kAssim(n)?4:kp(n);
 function kSet(n,o){state.kr[n]=Object.assign({},kOf(n),o,{t:Date.now()})}
 function kHeard(n){if(kp(n)<1)kSet(n,{p:1})}
+// a recall of a mantiram: right every time → its next review moves further out; a slip → back soon.
+// Lifecycle: Heard (p1) --initial study--> Tested (p2, first spaced recall tomorrow)
+//   --spaced recalls--> Internalising (p3); assimilated after five spaced recalls (b>=5),
+//   the gaps between recalls running 1, 2, 4, 8, 16 days.
 function kReview(n,ok){
   const o=kOf(n),now=Date.now();let b=o.b||0;
   if(ok&&(o.p||0)<2){kSet(n,{p:2,b:0,d:now+DAY});return}
+  // Re-reading a known mantiram is welcome practice, but it isn't a spaced recall.
+  if(ok&&o.d>now)return;
   if(ok){b=Math.min(8,b+1);kSet(n,{p:3,b,d:now+IVL[Math.min(8,b+1)]*DAY,r:(o.r||0)+1})}
   else kSet(n,{p:o.p||0,b:Math.max(0,b-2),d:now+10*60e3});
 }
@@ -35,6 +41,7 @@ function wdRemove(id){const o=state.wd[id];if(o){o.x=1;o.t=Date.now();persist()}
 
 /* pronunciation: one spaced box per target sound, fed by self-ratings in the lab */
 function soundReview(id,ok){const now=Date.now();const o=state.snd[id]||(state.snd[id]={b:0,d:now});let b=o.b||0;
+  if(ok&&o.d>now)return;
   if(ok){b=Math.min(8,b+1);Object.assign(o,{b,d:now+IVL[b]*DAY})}else Object.assign(o,{b:Math.max(0,b-2),d:now+10*60e3});o.t=now;persist()}
 const soundDue=()=>Object.keys(state.snd||{}).filter(id=>(state.snd[id].d||0)<=Date.now());
 function accAdd(tag){const o=state.acc[tag]||(state.acc[tag]={n:0});o.n++;o.t=Date.now();persist()}

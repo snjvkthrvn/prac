@@ -14,13 +14,18 @@ const localStorage = {
   key: i => [...store.keys()][i] ?? null,
   get length() { return store.size; },
 };
-const sandbox = { console, setTimeout, clearTimeout, setInterval, clearInterval, Math, Date, JSON, Int16Array, Map, Set, localStorage };
+let now = Date.now();
+class Clock extends Date {
+  constructor(...args) { super(...(args.length ? args : [now])); }
+  static now() { return now; }
+}
+const sandbox = { console, setTimeout, clearTimeout, setInterval, clearInterval, Math, Date: Clock, JSON, Int16Array, Map, Set, localStorage };
 sandbox.window = sandbox;
 sandbox.globalThis = sandbox;
-sandbox.document = { body: { classList: { toggle() {}, remove() {}, add() {} } }, documentElement: { dataset: {} }, addEventListener() {} };
+sandbox.document = { body: { classList: { toggle() {}, remove() {}, add() {} } }, documentElement: { dataset: {} }, addEventListener() {}, querySelector() { return null; } };
 sandbox.matchMedia = () => ({ matches: false });
 vm.createContext(sandbox);
-for (const f of ['tamil.js', 'mantiram-data.js', 'mantirams.js', 'core.js', 'method.js', 'sounds.js', 'letters.js', 'library.js', 'mantiram-page.js', 'player.js', 'sitting.js'])
+for (const f of ['tamil.js', 'mantiram-data.js', 'mantirams.js', 'core.js', 'method.js', 'sounds.js', 'letters.js', 'library.js', 'mantiram-page.js', 'player.js', 'sitting.js', 'progress.js'])
   vm.runInContext(src(f).replace('"use strict";', ''), sandbox, { filename: f });
 const run = expr => vm.runInContext(expr, sandbox);
 
@@ -99,12 +104,107 @@ run(`state = emptyState(); kHeard(270); kReview(270, false);`);
 eq('failed recall keeps phase Heard', run(`kp(270)`), 1);
 run(`kReview(270, true);`);
 eq('initial study reaches Tested (p2)', run(`kStage(270)`), 2);
-run(`kReview(270, true); kReview(270, true); kReview(270, true); kReview(270, true);`);
+for (const days of [1, 2, 4, 8]) {
+  const due = run('kOf(270).d');
+  eq(`spaced recall in ${days} day(s)`, due - now, days * 86400000);
+  now = due - 1;
+  run('for(let i=0;i<5;i++)kReview(270, true)');
+  eq('early practice keeps the scheduled recall', run('kOf(270).d'), due);
+  now = due;
+  run('kReview(270, true)');
+}
 ok('not assimilated after 4 spaced recalls', run(`!kAssim(270) && kp(270) === 3`));
+eq('last gap before assimilation is 16 days', run('kOf(270).d') - now, 16 * 86400000);
+now = run('kOf(270).d');
 run(`kReview(270, true);`);
 ok('assimilated after 5 spaced recalls', run(`kAssim(270) && kStage(270) === 4`));
+eq('only scheduled recalls count', run('kOf(270).r'), 5);
+
+// A missed due question must come back in the same review, before results
+// are saved. An immediate retry isn't a successful unaided recall.
+now = run('kOf(270).d');
+run(`{
+  const q = reviewQueue({ks:[270], ws:[]});
+  SES = {kind:'study', queue:[...q,{t:'summary'}], i:0, doneN:0, total:2, ok:0, bad:0, missed:[], start:Date.now(),
+    kseen:{}, kmap:{}, redeemed:0, str:{i:0,l:0,o:0,u:0}};
+  record(q[0],false);
+}`);
+ok('short review retries before summary', run('SES.queue[1].retry && SES.queue[2].t==="summary"'));
+run('SES.i++; record(SES.queue[1], true); applyRun(); SES=null');
+eq('a corrected miss schedules a short follow-up', run('kOf(270).d') - now, 600000);
+eq('a corrected miss does not count as a recall', run('kOf(270).r'), 5);
+
+// sounds follow the same rule: practice before the due time doesn't advance them
+run(`state = emptyState(); soundReview('retro', false); soundReview('retro', true)`);
+eq('immediate practice leaves a sound due for its retry', run('state.snd.retro.b'), 0);
+now = run('state.snd.retro.d');
+run(`soundReview('retro', true); soundReview('retro', true)`);
+eq('a due sound advances one box', run('state.snd.retro.b'), 1);
 run(`state = emptyState(); mergeRemote({v:3, kr:{1:{p:99,b:99,d:Infinity,t:Date.now()+1e13}}, wd:{}, done:{}, miss:{}, aud:{}, log:{}});`);
 ok('poison kr entry rejected', run(`state.kr[1] === undefined`));
+
+// backups: everything survives a round trip, and nothing else is accepted
+run(`state = emptyState(); kReview(270,true); kHeard(3047); wdAdd('கல்','learn',270); wdAdd('சிவம்','',270);
+  state.wd['p:min']={ta:PBY.min.form,g:PBY.min.gist,pat:'min',b:0,d:Date.now()+DAY,t:Date.now()};
+  markNode('s1',true); logAdd({n:1,f:300,l:300,w:2}); setAnchor(kuralAt(500).ch);
+  pickPearl({kind:'kural',n:500,c:kuralAt(500).ch}); setGaps([{kind:'worked',id:'k270',n:270},{kind:'pattern',id:'p1'}]);
+  state.aud.a1={t:Date.now(),pass:true,recall:91,cov:98.7}; soundReview('retro',true); accAdd('length');
+  noteMiss('kq:c:270',false); noteMiss('pt:min:0',false); noteMiss('sd:v:1',false);
+  const exported=backupJSON(),original=JSON.stringify(state)`);
+ok('complete progress survives a backup round trip', run('JSON.stringify(readBackup(exported))===original'));
+ok('backups made before this version still work', run(`(()=>{const {replacedAt,...old}=state;return readBackup(JSON.stringify(old)).kr[270].p===2})()`));
+ok('every worked and library pearl is a valid lesson', run(`S2_SEQ.every(validLesson) && [1,250,1200,3047].every(n=>validLesson({kind:'kural',n,c:kuralAt(n).ch}))`));
+ok('every sound in the lab can be saved', run(`pronQueue().every(e=>!e.sid||validProgressRow('snd',e.sid,{b:0,d:1,t:1}))`));
+for (const [why, json] of [
+  ['an unrelated file', '"{}"'], ['a partial record', `'{"v":3,"kr":{}}'`],
+  ['a Kural Vazhi backup', 'JSON.stringify({...state,app:"kural-vazhi"})'],
+  ['a missing deck', 'JSON.stringify({...state,wd:null})'],
+  ['a future schema', 'JSON.stringify({...state,v:4})'],
+  ['an unknown mantiram', 'JSON.stringify({...state,kr:{3048:{p:1}}})'],
+  ['a pattern from another course', 'JSON.stringify({...state,wd:{"p:cause":{ta:"x",g:"y",pat:"cause"}}})'],
+  ['a malformed word', 'JSON.stringify({...state,wd:{"w:x":{ta:56}}})'],
+  ['a mantiram filed under the wrong section', 'JSON.stringify({...state,pick:{t:1,kind:"kural",n:500,c:1}})'],
+  ['an invalid section', 'JSON.stringify({...state,anc:{t:1,c:500}})'],
+  ['a negative time', 'JSON.stringify({...state,log:{"2026-11-01":{d1:{f:-5}}}})'],
+]) eq('reject ' + why, run(`readBackup(${json})`), null);
+ok('validation does not touch live progress', run('JSON.stringify(state)===original'));
+run(`logAdd({f:-5000,l:-5000})`);
+ok('a clock change cannot log negative time', run('logOn(dayKey()).f===300 && validProgress(state)'));
+
+// storage: damaged data and failed writes never destroy what was there
+run('localStorage.setItem(LS,JSON.stringify({v:3}));loadProgress();persist()');
+ok('unreadable progress is left untouched', run('unreadable && localStorage.getItem(LS)===JSON.stringify({v:3})'));
+run('unreadable=false;localStorage.setItem(LS,original);loadProgress()');
+ok('saved progress loads', run('!unreadable && !firstRun && JSON.stringify(state)===original'));
+run('const writeOk=localStorage.setItem;localStorage.setItem=()=>{throw Error("quota")}');
+eq('failed save cancels a replacement', run('replaceProgress(emptyState())'), false);
+ok('failed save retains current progress', run('JSON.stringify(state)===original'));
+run('localStorage.setItem=writeOk');
+
+// reset and restore win over older copies
+run('replaceProgress(emptyState());mergeRemote(JSON.parse(original))');
+eq('an old copy cannot undo a reset', run('Object.keys(state.kr).length+wdLive().length+logOn(dayKey()).n'), 0);
+eq('a partial replacement is rejected', run('mergeRemote({v:3,replacedAt:Date.now()+5000,kr:{}})'), null);
+run('const resetCopy=bodyOf();replaceProgress(readBackup(exported));mergeRemote(resetCopy)');
+eq('a later restore survives an older reset', run('logOn(dayKey()).f'), 300);
+run('const restoredCopy=bodyOf();state=emptyState();mergeRemote(restoredCopy)');
+eq('a newer replacement reaches a second device', run('kp(270)'), 2);
+run('let remoteWrites=0;remote={get:async()=>{throw Error("offline")},set:async()=>remoteWrites++}');
+await run('flushRemote()');
+eq('no blind write after a failed sync read', run('remoteWrites'), 0);
+run('remote=null');
+
+// two tabs: another tab's work is merged before this one saves
+run(`state=emptyState();writeProgress(state);
+  localStorage.setItem(LS,JSON.stringify({...state,kr:{5:{p:2,b:0,d:1,t:Date.now()}}}));
+  markNode('s1',true)`);
+ok("saving keeps another tab's changes", run('nodeDone("s1") && kp(5)===2 && JSON.parse(localStorage.getItem(LS)).kr[5].p===2'));
+run('localStorage.setItem(LS,JSON.stringify({v:3,kr:{}}));markNode("s2",true)');
+ok('data damaged between saves stays available for recovery', run('unreadable && !JSON.parse(localStorage.getItem(LS)).done'));
+run('unreadable=false;localStorage.removeItem(LS);state=emptyState();loadProgress()');
+ok('a new learner is a first run', run('firstRun'));
+run('loadProgress()');
+ok('reopening before studying is still a first run', run('firstRun'));
 
 // sitting planner & pronunciation lab
 {

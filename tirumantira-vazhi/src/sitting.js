@@ -53,9 +53,9 @@ function gapQueue(g){
 }
 function reviewQueue(it){
   const q=[];
-  it.ks.forEach((n,i)=>{const K=kuralAt(n);q.push(i%3===0?exKType(K):i%3===1?exKComplete(K):exKOrder(K,true))});
+  it.ks.forEach((n,i)=>{const K=kuralAt(n),ex=i%3===0?exKType(K):i%3===1?exKComplete(K):exKOrder(K,true);q.push({...ex,review:true})});
   it.ws.forEach(id=>{const o=state.wd[id];if(!o)return;if(o.pat&&PBY[o.pat])q.push(exPatMeaning(PBY[o.pat],Math.floor(Math.random()*9),true));else q.push({t:'flash',id,wid:id,noRetry:true,strand:'l'})});
-  missKeys().filter(k=>!/^kq:/.test(k)||!it.ks.includes(+k.split(':')[2])).slice(0,3).forEach(k=>{const e=exFromKey(k);if(e)q.push(e)});
+  missKeys().filter(k=>!/^kq:/.test(k)||!it.ks.includes(+k.split(':')[2])).slice(0,3).forEach(k=>{const e=exFromKey(k);if(e)q.push({...e,noSeen:true})});
   return shuffle(q);
 }
 function itemQueue(it){

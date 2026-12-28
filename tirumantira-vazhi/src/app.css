@@ -314,6 +314,9 @@ body.ai-free .ask,body.ai-free .ask-only,body.ai-free .att-ai{display:none!impor
 }
 
 /* ───────── sittings, stages, strands ───────── */
+#saveWarning,#restoreReview:not(:empty){margin-block:16px;padding:16px;background:var(--turmeric-soft);border-radius:10px;overflow-wrap:anywhere}
+#restoreReview:empty{display:none}
+#restoreReview{scroll-margin-block:100px}
 .note-card{display:flex;gap:12px;align-items:flex-start;margin-top:16px;padding:14px 16px;border:1px solid var(--line);border-left:4px solid var(--turmeric);border-radius:12px;background:var(--surface)}
 .note-card>svg{flex:none;color:var(--turmeric)}
 .note-card p{margin:2px 0 6px}

@@ -1,6 +1,7 @@
 // Live browser smoke test for Tirumantira Vazhi: loads built index.html in headless Chrome (CDP),
 // checks Sit page, navigates to Mantiram library & worked lesson #2290 (3-layer Siddha notes),
 // runs search for அன்பே (#270), opens Pronunciation Lab, and records from fake microphone.
+// Then checks restore, reset, damaged storage and two tabs open at once.
 // Run: node tests/smoke.mjs (after python build.py)
 import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
@@ -42,9 +43,9 @@ try {
     if (m.method === 'Runtime.exceptionThrown') pageErrors.push(m.params?.exceptionDetails?.text || 'exception');
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
   };
-  const send = (method, params = {}) => new Promise(res => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
-  const evaluate = async expr => {
-    const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+  const send = (method, params = {}, sessionId) => new Promise(res => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params, sessionId })); });
+  const evaluate = async (expr, sessionId) => {
+    const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }, sessionId);
     if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.text + ' ' + (r.result.exceptionDetails.exception?.description || ''));
     return r.result?.result?.value;
   };
@@ -89,6 +90,56 @@ try {
     return chunks.reduce((a, c) => a + c.size, 0);
   })()`);
   ok('fake microphone records audio bytes', rec > 0, `bytes=${rec}`);
+
+  // Restore: another app's backup is refused; the right one waits for confirmation
+  const until = async (expr, session) => { for (let i = 0; i < 60; i++) { if (await evaluate(expr, session)) return true; await sleep(50); } return false; };
+  const reload = async hash => {
+    await send('Page.navigate', { url: 'about:blank' });
+    await send('Page.navigate', { url: url + hash });
+    await until(`location.hash==='${hash}' && document.readyState==='complete' && !!document.querySelector('#app h1')`);
+  };
+  const choose = (name, text) => evaluate(`{
+    const transfer=new DataTransfer();transfer.items.add(new File([${JSON.stringify(text)}],${JSON.stringify(name)},{type:'application/json'}));
+    const input=document.querySelector('#impFile');input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}))}`);
+  await reload('#record');
+  await evaluate(`markNode('s1',true)`);
+  const backup = await evaluate('backupJSON()');
+  await choose('backup.json', backup.replace('"app":"tirumantira-vazhi"', '"app":"kural-vazhi"'));
+  ok('a Kural Vazhi backup is refused', await until(`document.querySelector('#restoreReview').textContent.includes('unchanged') && nodeDone('s1')`));
+  await choose('kural-vazhi-2026-01-01.json', backup);
+  ok('an older Kural Vazhi backup is refused by its name', await until(`document.querySelector('#restoreReview').textContent.includes('unchanged') && !pendingBackup`));
+  await evaluate(`markNode('s2',true)`);
+  await choose('tirumantira-vazhi-backup.json', backup);
+  ok('restore waits for confirmation', await until(`!!pendingBackup && nodeDone('s2')`));
+  await evaluate(`document.querySelector('[data-act=restore-cancel]').click()`);
+  ok('restore can be cancelled', await evaluate(`!pendingBackup && nodeDone('s2') && document.querySelector('#restoreReview').textContent===''`));
+  await choose('tirumantira-vazhi-backup.json', backup);
+  await until('!!pendingBackup');
+  await evaluate(`document.querySelector('[data-act=restore-confirm]').click()`);
+  await reload('#record');
+  ok('a confirmed restore survives reload', await evaluate(`nodeDone('s1') && !nodeDone('s2') && state.replacedAt>0`));
+
+  // Two tabs: both keep their work, and a tab in use isn't redrawn under the learner
+  const { result: { targetId } } = await send('Target.createTarget', { url: url + '#mantiram-500', background: true });
+  const { result: { sessionId: other } } = await send('Target.attachToTarget', { targetId, flatten: true });
+  await until(`document.readyState==='complete' && !!document.querySelector('#kAtt')`, other);
+  await evaluate(`document.querySelector('#kAtt').value='half a thought'`, other);
+  await evaluate(`kReview(5,true);persist()`);
+  ok('a second tab picks up the change', await until('kp(5)===2', other));
+  ok('and keeps what was being written', await evaluate(`document.querySelector('#kAtt').value==='half a thought'`, other));
+  await evaluate(`kReview(6,true);persist()`, other);
+  ok('both tabs are saved', await until(`{const s=JSON.parse(localStorage.getItem(LS));s.kr[5]?.p===2 && s.kr[6]?.p===2}`));
+  await send('Target.closeTarget', { targetId });
+
+  // Reset, then storage that can't be read
+  await reload('#record');
+  await evaluate(`document.querySelector('[data-act=reset]').click();document.querySelector('[data-act=reset-yes]').click()`);
+  await reload('#record');
+  ok('reset clears saved progress', await evaluate(`!nodeDone('s1') && !kp(5) && !unreadable`));
+  await evaluate(`localStorage.setItem(LS,'{"v":3,"kr":{"7":')`);
+  await reload('#sit');
+  await evaluate(`markNode('s1',true)`);
+  ok('damaged progress is kept and the learner is told', await evaluate(`localStorage.getItem(LS)==='{"v":3,"kr":{"7":' && !document.querySelector('#saveWarning').hidden`));
   ok('zero runtime page exceptions', pageErrors.length === 0, pageErrors.join('; '));
   ws.close();
 } catch (e) {
