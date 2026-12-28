@@ -344,6 +344,7 @@ SCREENS.listen={
   },
   onShow:e=>{kHeard(e.K.n);addStudied(e.pearl||e.gap);if(speech&&prefs.auto){e.heard=1;setTimeout(()=>{if(SES&&SES.queue[SES.i]===e)say(kText(e.K))},250)}}
 };
+const hasGuess=e=>Object.values(e.g||{}).some(v=>v.trim());
 SCREENS.study={
   body:e=>{const L=e.L,f=e.fade,open=f==='full'||e.open,g=e.g||{};
     return `<p class="ex-tag">Worked mantiram · ${esc(fadeLabel(f))}</p><h2 class="ex-h">${esc(L.theme)}</h2>
@@ -358,9 +359,16 @@ SCREENS.study={
       <div class="wk-gram"><h3>${esc(L.gram.t)}</h3><p>${esc(L.gram.b)}</p></div>
       ${L.siddha?`<div class="wk-siddha"><h3>${esc(L.siddha.t)}</h3><p><b>Lineage:</b> ${taWrap(L.siddha.claim)}</p><p><b>Observable:</b> ${taWrap(L.siddha.obs)}</p><p class="muted small"><b>Boundary:</b> ${taWrap(L.siddha.bound)}</p></div>`:''}
       <label class="fld"><span>Explain it to yourself: which word or grammatical turn carries this mantiram's main point?</span><textarea id="seIn" rows="2" placeholder="Saying it in your own words is what makes a worked example stick.">${esc(e.se||'')}</textarea></label>`:''}`},
-  foot:e=>footWrap('','',e.fade==='full'||e.open?contBtn():`<button type="button" class="btn primary big" data-pl="wopen"${e.g&&Object.values(e.g).some(v=>String(v).trim())?'':' disabled'}>Check my guesses</button>`),
+  foot:e=>footWrap('','',e.fade==='full'||e.open?contBtn():`<button type="button" class="btn primary big" data-pl="wopen"${hasGuess(e)?'':' disabled'}>Check my guesses</button>`),
   click:(a,b,e)=>{if(a==='wopen'){e.open=true;renderPlayer();return true}},
-  input:(ev,e)=>{const i=ev.target.dataset.wi;if(i!=null){e.g=e.g||{};e.g[i]=ev.target.value}if(ev.target.id==='seIn')e.se=ev.target.value}
+  input:(ev,e)=>{
+    const i=ev.target.dataset.wi;
+    if(i!=null){
+      e.g=e.g||{};e.g[i]=ev.target.value;
+      $('#player [data-pl="wopen"]').disabled=!hasGuess(e);
+    }
+    if(ev.target.id==='seIn')e.se=ev.target.value;
+  }
 };
 SCREENS.sstudy={
   body:e=>{const L=SOUND_LESSONS.find(x=>x.id===e.id);return `<p class="ex-tag">Stage 1 · Sound · ${ta(L.ta)}</p><h2 class="ex-h">${esc(L.title)}</h2>${soundStudyHTML(e.id)}`},

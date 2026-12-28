@@ -91,6 +91,22 @@ try {
   })()`);
   ok('fake microphone records audio bytes', rec > 0, `bytes=${rec}`);
 
+  // Lessons that hold back meanings must open once the learner has guessed
+  const stuck = await evaluate(`(() => {
+    const bad=[];
+    for(const n of WORKED.filter(n=>fadeOf(n)!=='full')){
+      startRun({kind:'study',queue:[{t:'study',L:BY_N[n],fade:fadeOf(n),strand:'l'},{t:'summary'}]});
+      const button=()=>document.querySelector('#player [data-pl=wopen]'),held=button().disabled;
+      const guess=document.querySelector('#player .wk-guess');
+      guess.value='water';guess.dispatchEvent(new Event('input',{bubbles:true}));
+      button().click();
+      if(!held||!document.querySelector('#player [data-pl=continue]'))bad.push(n);
+      closePlayer(true);
+    }
+    return bad.join();
+  })()`);
+  ok('all 18 faded lessons continue after a guess', stuck === '', stuck);
+
   // Restore: another app's backup is refused; the right one waits for confirmation
   const until = async (expr, session) => { for (let i = 0; i < 60; i++) { if (await evaluate(expr, session)) return true; await sleep(50); } return false; };
   const reload = async hash => {
