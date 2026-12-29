@@ -53,9 +53,9 @@ function gapQueue(g){
 }
 function reviewQueue(it){
   const q=[];
-  it.ks.forEach((n,i)=>{const K=kuralAt(n);q.push(i%3===0?exKType(K):i%3===1?exKComplete(K):exKOrder(K,true))});
+  it.ks.forEach((n,i)=>{const K=kuralAt(n),ex=i%3===0?exKType(K):i%3===1?exKComplete(K):exKOrder(K,true);q.push({...ex,review:true})});
   it.ws.forEach(id=>{const o=state.wd[id];if(!o)return;if(o.pat&&PBY[o.pat])q.push(exPatMeaning(PBY[o.pat],Math.floor(Math.random()*9),true));else q.push({t:'flash',id,wid:id,noRetry:true,strand:'l'})});
-  missKeys().filter(k=>!/^kq:/.test(k)||!it.ks.includes(+k.split(':')[2])).slice(0,3).forEach(k=>{const e=exFromKey(k);if(e)q.push(e)});
+  missKeys().filter(k=>!/^kq:/.test(k)||!it.ks.includes(+k.split(':')[2])).slice(0,3).forEach(k=>{const e=exFromKey(k);if(e)q.push({...e,noSeen:true})});
   return shuffle(q);
 }
 function itemQueue(it){
@@ -146,6 +146,9 @@ function wander(){
 }
 function sitHook(){
   if(!inFocus())return false;
+  // The final answer may land on the time boundary. Apply its completion
+  // before skipping optional items or inserting a reflection break.
+  while(SES.queue[SES.i]?.t==='mark'&&SES.queue[SES.i].m==='pearl')runMark(SES.queue[SES.i++]);
   const tIdx=SES.queue.findIndex((x,j)=>j>=SES.i&&x.t==='mark'&&x.m==='teach');
   if(tIdx<0)return false;
   if(SES.timeUp&&SES.i<tIdx){SES.total-=SES.queue.slice(SES.i,tIdx).filter(x=>x.t!=='mark').length;SES.i=tIdx;showEx();return true}
@@ -157,8 +160,9 @@ function sitHook(){
 function runMark(e){
   if(e.m==='pearl'){
     const P=e.p;
+    SES.pendingPearl=null;
     const failedWorked=P.kind==='worked'&&SES.kmap&&SES.kmap[P.n]&&!Object.values(SES.kmap[P.n]).every(Boolean);
-    const failedRun=SES.bad>SES.redeemed;
+    const failedRun=SES.bad-SES.redeemed>(SES.priorMisses||0);
     if(failedWorked||failedRun){SES.pearlFailed=P;persist();return}
     if(P.kind==='sound'||P.kind==='pattern'||P.kind==='worked')markNode(P.id||('k'+P.n),true);
     if(P.kind==='pattern'){const PL=PLESSONS.find(x=>x.id===P.id);PL.ids.forEach(id=>{const T=PBY[id];if(!state.wd['p:'+id]||state.wd['p:'+id].x)state.wd['p:'+id]={ta:T.form,g:T.gist,pat:id,b:0,d:Date.now()+DAY,t:Date.now()}})}
@@ -178,7 +182,11 @@ function runMark(e){
 function applyRun(){
   if(!SES||SES.applied||SES.kind==='audit')return;SES.applied=true;accrueStop();
   const R=SES,now=Date.now();
-  for(const k in R.kseen)kReview(+k,R.kseen[k]);
+  for(const k in R.kseen){
+    // Leaving after one correct answer does not finish the rest of a lesson.
+    if(R.kseen[k]&&R.pendingPearl&&R.pendingPearl.n===+k)continue;
+    kReview(+k,R.kseen[k]);
+  }
   if(R.smap)for(const sid in R.smap){const v=R.smap[sid];soundReview(sid,v.filter(Boolean).length>=Math.ceil(v.length/2))}
   if(state.pick&&state.pick.kind&&pearlDone(state.pick))state.pick={t:now};
   if(R.kind==='sitting'&&R.teachRes&&R.teachRes.length){const key=it=>it.kind==='kural'||it.kind==='worked'?'k'+it.n:it.id;
@@ -344,6 +352,7 @@ SCREENS.listen={
   },
   onShow:e=>{kHeard(e.K.n);addStudied(e.pearl||e.gap);if(speech&&prefs.auto){e.heard=1;setTimeout(()=>{if(SES&&SES.queue[SES.i]===e)say(kText(e.K))},250)}}
 };
+const hasGuess=e=>Object.values(e.g||{}).some(v=>v.trim());
 SCREENS.study={
   body:e=>{const L=e.L,f=e.fade,open=f==='full'||e.open,g=e.g||{};
     return `<p class="ex-tag">Worked mantiram · ${esc(fadeLabel(f))}</p><h2 class="ex-h">${esc(L.theme)}</h2>
@@ -358,9 +367,16 @@ SCREENS.study={
       <div class="wk-gram"><h3>${esc(L.gram.t)}</h3><p>${esc(L.gram.b)}</p></div>
       ${L.siddha?`<div class="wk-siddha"><h3>${esc(L.siddha.t)}</h3><p><b>Lineage:</b> ${taWrap(L.siddha.claim)}</p><p><b>Observable:</b> ${taWrap(L.siddha.obs)}</p><p class="muted small"><b>Boundary:</b> ${taWrap(L.siddha.bound)}</p></div>`:''}
       <label class="fld"><span>Explain it to yourself: which word or grammatical turn carries this mantiram's main point?</span><textarea id="seIn" rows="2" placeholder="Saying it in your own words is what makes a worked example stick.">${esc(e.se||'')}</textarea></label>`:''}`},
-  foot:e=>footWrap('','',e.fade==='full'||e.open?contBtn():`<button type="button" class="btn primary big" data-pl="wopen"${e.g&&Object.values(e.g).some(v=>String(v).trim())?'':' disabled'}>Check my guesses</button>`),
+  foot:e=>footWrap('','',e.fade==='full'||e.open?contBtn():`<button type="button" class="btn primary big" data-pl="wopen"${hasGuess(e)?'':' disabled'}>Check my guesses</button>`),
   click:(a,b,e)=>{if(a==='wopen'){e.open=true;renderPlayer();return true}},
-  input:(ev,e)=>{const i=ev.target.dataset.wi;if(i!=null){e.g=e.g||{};e.g[i]=ev.target.value}if(ev.target.id==='seIn')e.se=ev.target.value}
+  input:(ev,e)=>{
+    const i=ev.target.dataset.wi;
+    if(i!=null){
+      e.g=e.g||{};e.g[i]=ev.target.value;
+      $('#player [data-pl="wopen"]').disabled=!hasGuess(e);
+    }
+    if(ev.target.id==='seIn')e.se=ev.target.value;
+  }
 };
 SCREENS.sstudy={
   body:e=>{const L=SOUND_LESSONS.find(x=>x.id===e.id);return `<p class="ex-tag">Stage 1 · Sound · ${ta(L.ta)}</p><h2 class="ex-h">${esc(L.title)}</h2>${soundStudyHTML(e.id)}`},
@@ -516,6 +532,7 @@ SCREENS.summary={
     return `<div class="sum">${kolamSVG()}<h2 class="end-h">${R.kind==='sitting'?'Sitting complete':'Done'}</h2><p class="end-ta" lang="ta">${R.kind==='sitting'?'அமர்வு நிறைந்தது':'நிறைவு'}</p>
     <div class="sum-stats"><div><b class="tnum">${mins}</b><span>minutes of focus</span></div><div><b class="tnum">${R.ok}</b><span>answers right</span></div>${R.kind==='sitting'?`<div><b class="tnum">${R.w}</b><span>returns to the target</span></div>`:''}</div>
     ${P?`<p class="sum-p">${ICON.pearl} <span>Finished: <b>${esc(pearlInfo(P).title)}</b></span></p>`:''}
+    ${R.pendingPearl?`<p class="sum-p">You reached the end of the focus block. Pick up ${esc(pearlInfo(R.pendingPearl).title)} next time.</p>`:''}
     ${R.pearlFailed?`<p class="sum-p">${ICON.lock} <span>Not finished yet: <b>${esc(pearlInfo(R.pearlFailed).title)}</b> — some answers still need work, so it stays on your path for next time.</span></p>`:''}
     ${R.kind==='sitting'&&R.w?`<p class="muted small">Every calm return from a wandering mind is a repetition of the real exercise.</p>`:''}
     ${strandBarsHTML(R.str,'This sitting by strand')}
