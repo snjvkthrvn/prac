@@ -84,6 +84,7 @@ function showEx(){
   if(!e)return closePlayer();
   Object.assign(SES,{phase:'ask',sel:null,built:[],typed:'',result:null,confirm:false});
   if(e.t==='match'){const n=e.pairs.length;SES.m={L:shuffle(idx(n)),R:shuffle(idx(n)),sl:null,sr:null,done:new Set(),flash:null,missed:false}}
+  if(e.pearl){SES.pendingPearl=e.pearl;SES.priorMisses=SES.bad-SES.redeemed}
   const S=SCREENS[e.t];if(S&&S.onShow)S.onShow(e);
   accrueStart(e);
   renderPlayer();

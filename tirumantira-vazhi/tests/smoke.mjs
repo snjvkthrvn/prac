@@ -107,6 +107,29 @@ try {
   })()`);
   ok('all 18 faded lessons continue after a guess', stuck === '', stuck);
 
+  // Lesson credit, through the real controls: leave after one right answer, then finish
+  const study = leaveAfter => evaluate(`(() => {
+    const press=name=>document.querySelector('#player [data-pl='+name+']:not([disabled])').click();
+    let answered=0;
+    startQuick({kind:'kural',n:600});
+    for(let steps=0;SES&&steps<100;steps++){
+      const e=SES.queue[SES.i];
+      if(answered===${leaveAfter}&&SES.phase!=='fb'){press('quit');press('leave');break}
+      if(SES.phase==='fb')press('continue');
+      else if(e.t==='pick'){document.querySelector('#player [data-pl=opt][data-i="'+e.ans+'"]').click();press('check');answered++}
+      else if(e.t==='build'){
+        for(const token of e.answers[0])document.querySelector('#player [data-pl=tile][data-i="'+e.tiles.findIndex((x,j)=>x===token&&!SES.built.includes(j))+'"]').click();
+        press('check');answered++;
+      }else if(e.t==='attempt'&&!e.open)press('alook');
+      else if(e.t==='summary')press('close');
+      else press('continue');
+    }
+    return PHASE[kStage(600)]+(SES?' (stuck)':'');
+  })()`);
+  const left = await study(1), finished = await study(null);
+  ok('leaving after one right answer leaves a mantiram Heard', left === 'Heard', left);
+  ok('finishing the lesson makes it Tested', finished === 'Tested', finished);
+
   // Restore: another app's backup is refused; the right one waits for confirmation
   const until = async (expr, session) => { for (let i = 0; i < 60; i++) { if (await evaluate(expr, session)) return true; await sleep(50); } return false; };
   const reload = async hash => {

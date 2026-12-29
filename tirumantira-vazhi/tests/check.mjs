@@ -134,6 +134,18 @@ run('SES.i++; record(SES.queue[1], true); applyRun(); SES=null');
 eq('a corrected miss schedules a short follow-up', run('kOf(270).d') - now, 600000);
 eq('a corrected miss does not count as a recall', run('kOf(270).r'), 5);
 
+// lesson credit: leaving early earns none, finishing does, even as time runs out
+run(`state = emptyState(); kHeard(66);
+  SES = {kind:'study', kseen:{66:true}, pendingPearl:{kind:'kural', n:66}, start:Date.now(), str:{i:0,l:0,o:0,u:0}}; applyRun()`);
+eq('an unfinished lesson stays Heard', run('kp(66)'), 1);
+run(`SES = {kind:'study', kseen:{66:true}, pendingPearl:{kind:'kural', n:67}, start:Date.now(), str:{i:0,l:0,o:0,u:0}}; applyRun()`);
+eq('leaving a later lesson keeps credit for the finished one', run('kp(66)'), 2);
+run(`SES = {kind:'sitting', focusStart:Date.now()-1000, focusEnd:Date.now()+1000, plan:{lens:{focus:15}}, bad:0, redeemed:0,
+  queue:[{t:'mark',m:'pearl',p:{kind:'sound',id:'s1'}},{t:'mark',m:'teach'}], i:0, pendingPearl:{kind:'sound',id:'s1'}, timeUp:true}; sitHook()`);
+ok('a last answer as time runs out finishes the lesson', run(`nodeDone('s1') && SES.i===1 && !SES.pendingPearl`));
+run(`SES = {bad:3, redeemed:2, priorMisses:1}; runMark({m:'pearl', p:{kind:'sound',id:'s2'}}); SES = null`);
+ok('a miss before the lesson does not fail it', run(`nodeDone('s2')`));
+
 // sounds follow the same rule: practice before the due time doesn't advance them
 run(`state = emptyState(); soundReview('retro', false); soundReview('retro', true)`);
 eq('immediate practice leaves a sound due for its retry', run('state.snd.retro.b'), 0);
